@@ -211,6 +211,7 @@ details.more-opts .stack{gap:14px;padding-top:6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 "use strict";
 /* =========================================================================
@@ -226,6 +227,8 @@ details.more-opts .stack{gap:14px;padding-top:6px}
 const FB_CONFIG = {"apiKey":"AIzaSyCiEm6qE0dhsvV9H_0HPK_8DeJw1wr8zcY","authDomain":"bc-carpentry.firebaseapp.com","projectId":"bc-carpentry","storageBucket":"bc-carpentry.firebasestorage.app","messagingSenderId":"761084711633","appId":"1:761084711633:web:27650c21b1243d29fcabf0"};
 const BC_URL = "https://brendanchis44444.github.io/bc-carpentry/";
 const LS_KEY = "cal_v1";
+// Public "web push" key from Firebase (Project settings > Cloud Messaging). Not a secret.
+const VAPID_KEY = "";
 
 /* ---------- small utils ---------- */
 const pad = n => String(n).padStart(2, "0");
@@ -665,6 +668,8 @@ function viewToday(){
     </div>`;
   const thenHtml = then.length ? `<div class="stack"><span class="label">Then, when you're ready</span>${then.map(e => `<div class="plainrow">${tickBtn(e)}<span class="ti" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0">${esc(e.title)}</span><span class="small ${e.type === "reply" ? "" : "faint"}" style="${e.type === "reply" ? "color:var(--work-ink)" : ""}">${e.type === "reply" ? "Draft ready" : esc(e.bc ? "Work" : AREA_NAME[e.area])}</span></div>`).join("")}${rest.length > 2 ? `<a href="#list" style="font-size:15px;padding:6px 2px">See the whole list (${rest.length + 1})</a>` : ""}</div>` : "";
   const setup = !seeded ? `<div class="card stack" style="gap:14px"><span style="font-size:18px;font-weight:600">Add your usual things?</span><span class="muted" style="line-height:1.45">A daily dog walk, a weekly call to family, one small thing with your partner each week, and a reminder to set your reporting day. You fill in the names, and can change or remove any of them later.</span><div class="row"><button class="btn go" data-act="seedform">Set them up</button><button class="btn plain" data-act="noseed">Not now</button></div></div>` : "";
+  const askPush = Store.mode === "cloud" && VAPID_KEY && !lsGet("cal_device") && !lsGet("cal_pushask") && pushState() === "default" && /Android|iPhone/i.test(navigator.userAgent);
+  const pushAsk = askPush ? `<div class="card stack" style="gap:12px"><span style="font-size:17px;font-weight:600">Get reminders on this phone?</span><span class="muted" style="line-height:1.45">A morning nudge, a heads-up before appointments, and must-dos. Never more than ${MAX_PER_DAY} a day.</span><div class="row"><button class="btn go" data-act="pushon">Turn on</button><button class="btn plain" data-act="pushlater">Not now</button></div></div>` : "";
   const unseen = all("item").filter(it => it.unseen);
   const claudeNote = unseen.length ? `<div class="banner">${unseen.length} new from Claude: ${unseen.slice(0, 3).map(it => esc(it.title)).join(", ")}. <a href="#list">Have a look</a></div>` : "";
   const side = `
@@ -678,7 +683,7 @@ function viewToday(){
       <button class="pill" data-act="lowon" style="flex:none">${ic("leaf", 18)}Low day</button>
     </div>
     <div class="today-grid">
-      <div class="col-main">${firstCard}${thenHtml}${setup}</div>
+      <div class="col-main">${firstCard}${pushAsk}${thenHtml}${setup}</div>
       <div class="col-side">${side}</div>
     </div>
   </div>`);
@@ -842,6 +847,7 @@ function viewSettings(){
     ${Store.problem === "rules" ? `<div class="card stack" style="gap:12px"><span style="font-size:17px;font-weight:600">Fix: let the calendar save</span><span class="muted" style="line-height:1.5">Your Firebase rules only allow BC Carpentry's folders. In the Firebase console, open Firestore, then Rules, and make sure this line is inside <code>match /databases/{database}/documents</code>:</span><pre class="soft" style="white-space:pre-wrap;margin:0;font-size:13px;overflow:auto">match /users/{uid}/{rest=**} {
   allow read, write: if request.auth != null &amp;&amp; request.auth.uid == uid;
 }</pre><span class="muted small">It's free and takes a minute. Your calendar keeps working on this device until then.</span></div>` : ""}
+    ${remindersCard()}
     <div class="card stack" style="gap:6px">
       <span style="font-size:17px;font-weight:600;margin-bottom:6px">Your day</span>
       <label class="field"><span>Morning starts at</span><input class="input" type="time" value="${esc(s.morningTime || "07:00")}" data-ch="morning"></label>
@@ -991,6 +997,79 @@ function openSeedSheet(){
 }
 
 /* ---------- render + events ---------- */
+/* =========================================================================
+   Phone reminders. The app writes a plan of the next 7 days of reminders
+   into the user's own data; a free scheduled GitHub job reads it and sends
+   them. Titles never appear in the job's public logs.
+   ========================================================================= */
+const MAX_PER_DAY = 4;
+function atIso(d, t){ const [y, m, dd] = d.split("-").map(Number); const [h, mi] = t.split(":").map(Number); return new Date(y, m - 1, dd, h, mi).toISOString(); }
+const quiet = t => t < "07:00" || t >= "20:00";
+function buildPushPlan(){
+  const s = settings(), T = today(), low = !!(s.lowDay && s.lowDay.on), morning = s.morningTime || "07:00";
+  const ranked = rankedToday(), first = firstThing(ranked);
+  const replies = ranked.filter(e => e.type === "reply").length;
+  const plan = [];
+  for (let i = 0; i < 7; i++) {
+    const D = addDays(T, i), day = [];
+    const entries = dayEntries(D, { withBcTodos:true });
+    // appointments and booked work: 1 hour before
+    entries.filter(e => (e.type === "event" || e.start) && e.start && !e.done).forEach(e => {
+      const t = minus(e.start, 60); if (quiet(t)) return;
+      day.push({ p:0, t, title:e.title, body:"At " + t12full(e.start) + (e.area === "appt" ? ". Leave by " + t12full(minus(e.start, 20)) + "." : "."), id:"ev:" + e.id + ":" + D });
+    });
+    // must-dos due that day: 9 am and 4 pm
+    const must = (i === 0 ? ranked.filter(e => e.mustDo && e.date && e.date <= T) : entries.filter(e => e.mustDo && !e.done));
+    must.slice(0, 1).forEach(e => ["09:00", "16:00"].forEach(t => day.push({ p:1, t, title:"Must do today", body:e.title, id:"must:" + e.id + ":" + D + ":" + t })));
+    // morning first thing
+    if (!low && !quiet(morning)) day.push({ p:2, t:morning, title:"Good morning", body:i === 0 && first ? "Your first thing: " + first.title : "Your first thing is ready.", id:"am:" + D });
+    // texts waiting
+    if (!low && replies) day.push({ p:3, t:"10:00", title:replies === 1 ? "A text is waiting" : replies + " texts waiting", body:"Drafts are ready for you to send.", id:"rep:" + D });
+    day.sort((a, b) => a.p - b.p).slice(0, MAX_PER_DAY).forEach(x => { if (low && x.p > 1) return; const at = atIso(D, x.t); if (new Date(at) > new Date(Date.now() - 2 * 36e5)) plan.push({ id:x.id, at, title:x.title, body:x.body }); });
+  }
+  return plan.sort((a, b) => a.at.localeCompare(b.at));
+}
+let planT = null, lastPlan = "";
+function schedulePlan(){
+  if (Store.mode !== "cloud" || !Store.synced) return;
+  clearTimeout(planT);
+  planT = setTimeout(() => {
+    if (!all("device").length) return;
+    const items = buildPushPlan(); const sig = JSON.stringify(items);
+    const cur = Store.cal.pushPlan; if (sig === lastPlan || (cur && JSON.stringify(cur.items) === sig)) { lastPlan = sig; return; }
+    lastPlan = sig; put({ id:"pushPlan", kind:"pushPlan", items, link:location.origin + location.pathname, tz:Intl.DateTimeFormat().resolvedOptions().timeZone });
+  }, 1500);
+}
+const pushState = () => !("Notification" in window) || !("serviceWorker" in navigator) ? "unsupported" : Notification.permission;
+async function turnOnReminders(){
+  if (!VAPID_KEY) { toast("Reminders aren't switched on yet. Almost there."); return; }
+  if (pushState() === "unsupported") { toast("This browser can't show reminders. On the phone, use the installed app in Chrome."); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("Reminders are blocked. Allow notifications for this app in your phone's settings."); render(); return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const token = await firebase.messaging().getToken({ vapidKey:VAPID_KEY, serviceWorkerRegistration:reg });
+    if (!token) throw new Error("no token");
+    const id = "dev_" + token.slice(-24).replace(/[^\w-]/g, "_");
+    const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+    put({ id, kind:"device", token, name:mobile ? "Phone" : "Computer", at:nowIso() });
+    lsSet("cal_device", id); lastPlan = ""; schedulePlan(); render();
+    toast("Reminders are on for this " + (mobile ? "phone" : "computer") + ".");
+  } catch(e){ console.warn(e); toast("Couldn't switch reminders on. Try again in a minute."); }
+}
+function remindersCard(){
+  if (Store.mode !== "cloud") return "";
+  const mine = Store.cal[lsGet("cal_device") || ""]; const devs = all("device");
+  const st = pushState();
+  const on = mine && st === "granted";
+  return `<div class="card stack" style="gap:12px">
+    <span style="font-size:17px;font-weight:600">Reminders</span>
+    <span class="muted" style="line-height:1.5">${on ? "On for this device." : st === "denied" ? "Notifications are blocked for this app. Allow them in your phone or browser settings, then tap below." : "Get a gentle nudge in the morning, before appointments, and for must-dos."} At most ${MAX_PER_DAY} a day, none between 8 pm and 7 am, and only must-dos and appointments on a low day.</span>
+    ${devs.length ? `<span class="small faint">Getting reminders: ${devs.map(d => esc(d.name)).join(", ")}</span>` : ""}
+    <div class="row" style="flex-wrap:wrap">${on ? `<button class="btn" data-act="pushtest">Send a test reminder</button><button class="btn plain" data-act="pushoff">Turn off here</button>` : `<button class="btn go" data-act="pushon">Turn on reminders here</button>`}</div>
+  </div>`;
+}
 function render(){
   const root = document.getElementById("root");
   if (Store.mode === "loading" && !Object.keys(Store.cal).length) { root.innerHTML = ""; return; }
@@ -1002,6 +1081,7 @@ function render(){
   root.innerHTML = v();
   if (draftVal !== null) { const d = document.getElementById("draft"); if (d && document.activeElement !== d) d.value = draftVal; }
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+  schedulePlan();
 }
 
 document.addEventListener("click", async ev => {
@@ -1040,6 +1120,10 @@ document.addEventListener("click", async ev => {
     case "noseed": saveSettings({ seeded:true }); render(); break;
     case "signin": signIn(); break;
     case "signout": if (FB.auth) FB.auth.signOut(); break;
+    case "pushon": turnOnReminders(); break;
+    case "pushlater": lsSet("cal_pushask", "1"); render(); break;
+    case "pushoff": { const id = lsGet("cal_device"); if (id) del(id); lsSet("cal_device", ""); render(); toast("Reminders off for this device."); break; }
+    case "pushtest": { const plan = Store.cal.pushPlan; const items = (plan && plan.items || []).filter(x => !x.id.startsWith("test:")); items.unshift({ id:"test:" + Date.now(), at:new Date().toISOString(), title:"Test reminder", body:"Reminders are working." }); put({ id:"pushPlan", kind:"pushPlan", items, link:location.origin + location.pathname, tz:Intl.DateTimeFormat().resolvedOptions().timeZone }); toast("Sent. It can take up to 15 minutes to arrive."); break; }
     case "uselocal": lsSet("cal_local", "1"); Store.mode = "local"; render(); break;
     case "copy": { const d = document.getElementById("draft"); if (!d) return; try { await navigator.clipboard.writeText(d.value); toast("Copied. Paste it into your messages."); } catch(e){ d.select(); toast("Select and copy the text"); } break; }
     case "sms": {
