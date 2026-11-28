@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendar</title>
+<meta name="theme-color" content="#111412">
+<meta name="description" content="A calm calendar: one first thing, low days, wins and replies.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#111412; --bg-deep:#0E110F; --card:#1A1E1B; --card-2:#212622; --soft:#161A17; --line:#2C322D; --line-soft:#222723;
+  --ink:#E9ECE6; --ink-2:#C9CFC4; --muted:#A4AB9F; --faint:#858C81; --ring:#4A524B;
+  --go:#8FC27F; --go-hi:#A9D69B; --go-ink:#0F1F0B;
+  --work:#DDA65F; --work-ink:#E5B877; --work-bg:#2A2419;
+  --appt:#74AECF; --appt-ink:#93C0DA; --appt-bg:#1C2A33;
+  --life:#8FC27F; --life-ink:#A8D49A; --life-bg:#1D2A1A;
+  --win:#E5B877;
+  --r-lg:22px; --r-md:16px; --r-sm:12px;
+  --safe-b:env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;min-height:100dvh}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;padding:0}
+a{color:var(--go);text-decoration:none}
+a:hover{color:var(--go-hi)}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px;border-radius:8px}
+svg{flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* layout */
+.app{display:flex;min-height:100vh;min-height:100dvh}
+.rail{display:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.page{flex:1;width:100%;max-width:560px;margin:0 auto;padding:24px 20px calc(104px + var(--safe-b));display:flex;flex-direction:column;gap:22px}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:8px 8px calc(10px + var(--safe-b));background:rgba(17,20,18,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line-soft);z-index:20}
+.nav a{width:76px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--faint);border-radius:14px}
+.nav a.on{color:var(--go)}
+.fab{position:fixed;right:20px;bottom:calc(92px + var(--safe-b));width:60px;height:60px;border-radius:30px;background:var(--go);color:var(--go-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:21}
+@media (min-width:900px){
+  .rail{display:flex;flex-direction:column;gap:6px;width:236px;flex:none;padding:28px 16px;background:var(--bg-deep);border-right:1px solid var(--line-soft);position:sticky;top:0;height:100vh}
+  .rail .brand{font-size:18px;font-weight:700;padding:0 12px 20px}
+  .rail a.nl{height:44px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:12px;color:var(--muted);font-size:15px}
+  .rail a.nl:hover{color:var(--ink);background:var(--soft)}
+  .rail a.nl.on{background:var(--card);color:var(--ink)}
+  .rail a.nl.on svg{color:var(--go)}
+  .rail .grow{flex:1}
+  .rail .sync{font-size:12px;color:var(--faint);padding:12px 4px 0;line-height:1.5}
+  .nav,.fab{display:none}
+  .page{max-width:1080px;padding:36px 40px 48px}
+  .page.narrow{max-width:720px}
+  .btn.addtop{display:inline-flex}
+}
+.btn.addtop{display:none}
+
+/* type */
+.hello{font-size:15px;color:var(--muted)}
+.h1{font-size:26px;font-weight:700;letter-spacing:-.3px;margin:0}
+.sub{font-size:14px;color:var(--muted)}
+.label{font-size:14px;color:var(--muted)}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--go)}
+.small{font-size:13px}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+@media (min-width:900px){ .h1{font-size:32px;letter-spacing:-.4px} .hello{font-size:16px} }
+
+/* parts */
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
+.soft{background:var(--soft);border-radius:14px;padding:12px 14px}
+.first{padding:22px;display:flex;flex-direction:column;gap:16px}
+.first .t{font-size:24px;font-weight:600;line-height:1.25}
+@media (min-width:900px){ .first{padding:28px} .first .t{font-size:30px} }
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:13px;padding:5px 10px;border-radius:12px;background:var(--card-2);color:var(--muted)}
+.chip.work{background:var(--work-bg);color:var(--work-ink)}
+.chip.appt{background:var(--appt-bg);color:var(--appt-ink)}
+.chip.life{background:var(--life-bg);color:var(--life-ink)}
+.btn{height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink-2);font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{border-color:var(--ring);color:var(--ink)}
+.btn.go{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:600;font-size:16px}
+.btn.go:hover{background:var(--go-hi);border-color:var(--go-hi)}
+.btn.big{height:52px;border-radius:16px;font-size:17px}
+.btn.plain{border-color:transparent;color:var(--muted)}
+.btn.plain:hover{color:var(--ink)}
+.btn.fill{background:var(--card);border-color:var(--card);color:var(--ink)}
+.btn.sm{height:40px;padding:0 14px;font-size:14px;border-radius:12px}
+.btn.wide{flex:1}
+.iconbtn{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.iconbtn:hover{border-color:var(--ring);color:var(--ink)}
+.pill{height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);font-size:14px;display:inline-flex;align-items:center;gap:8px}
+
+.list{background:var(--card);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:14px;padding:13px 16px;min-height:60px;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:none}
+.li .txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.li .ti{font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.li .me{font-size:13px;color:var(--muted)}
+.li .me.work{color:var(--work-ink)} .li .me.appt{color:var(--appt-ink)} .li .me.life{color:var(--life-ink)}
+.li.click{cursor:pointer}
+.li.click:hover .ti{color:#fff}
+.tick{width:28px;height:28px;border-radius:14px;border:2px solid var(--ring);flex:none;display:flex;align-items:center;justify-content:center;color:transparent;transition:background .15s,border-color .15s}
+.tick:hover{border-color:var(--go)}
+.tick.on{background:var(--go);border-color:var(--go);color:var(--go-ink)}
+.plainrow{display:flex;align-items:center;gap:12px;padding:6px 2px;min-height:44px}
+.plainrow .ti{font-size:16px;flex:1;cursor:pointer}
+.time{width:62px;font-size:15px;font-weight:600;flex:none}
+.bar{width:4px;height:32px;border-radius:2px;flex:none}
+.bar.work,.dot.work{background:var(--work)} .bar.appt,.dot.appt{background:var(--appt)} .bar.life,.dot.life{background:var(--life)}
+.dot{width:8px;height:8px;border-radius:4px;flex:none;display:inline-block}
+.winrow{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.winrow .ti{font-size:15px;flex:1;line-height:1.35}
+.empty{color:var(--muted);font-size:15px;line-height:1.5}
+.more{align-self:center;height:44px;color:var(--muted);font-size:15px;padding:0 12px}
+.more:hover{color:var(--ink)}
+.banner{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--ink-2);line-height:1.45}
+
+/* today grid on PC */
+.today-grid{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.today-grid .col-main{flex:999 1 420px;min-width:0;max-width:640px;display:flex;flex-direction:column;gap:24px}
+.today-grid .col-side{flex:1 1 300px;max-width:400px;display:flex;flex-direction:column;gap:20px}
+
+/* low day */
+.low{min-height:100vh;min-height:100dvh;background:var(--bg-deep);display:flex;flex-direction:column;padding:28px 24px calc(32px + var(--safe-b));max-width:none}
+.low .centre{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;padding:32px 0}
+.low .one{font-size:32px;font-weight:600;line-height:1.2;text-align:center;max-width:520px}
+@media (min-width:900px){ .low .one{font-size:44px} }
+.low .doneit{width:100%;max-width:360px;height:60px;border-radius:30px;font-size:18px}
+
+/* week */
+.days{display:flex;flex-direction:column;gap:4px}
+.day{display:flex;gap:14px;padding:10px 12px;border-radius:14px}
+.day.today{background:var(--card);border:1px solid var(--line)}
+.day .dn{width:42px;flex:none;display:flex;flex-direction:column}
+.day .dn .w{font-size:12px;color:var(--faint);text-transform:uppercase}
+.day.today .dn .w{color:var(--go)}
+.day .dn .n{font-size:18px;font-weight:700}
+.day .ev{display:flex;gap:8px;align-items:center;font-size:15px;min-height:26px;cursor:pointer}
+.day .evs{display:flex;flex-direction:column;gap:6px;flex:1;justify-content:center;min-width:0}
+.weekgrid{display:none}
+@media (min-width:900px){
+  .days{display:none}
+  .weekgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+  .wcol{display:flex;flex-direction:column;gap:8px;padding:14px 10px;border-radius:16px;background:var(--soft);min-height:420px}
+  .wcol.today{background:var(--card);border:1px solid #3A4A36}
+  .wcol .hd{font-size:13px;color:var(--muted);font-weight:600}
+  .wcol.today .hd{color:var(--go)}
+  .blk{padding:10px;border-radius:10px;display:flex;flex-direction:column;gap:2px;cursor:pointer;text-align:left}
+  .blk .tm{font-size:12px} .blk .tt{font-size:14px;line-height:1.3;color:var(--ink)}
+  .blk.work{background:var(--work-bg)} .blk.work .tm{color:var(--work-ink)}
+  .blk.appt{background:var(--appt-bg)} .blk.appt .tm{color:var(--appt-ink)}
+  .blk.life{background:var(--life-bg)} .blk.life .tm{color:var(--life-ink)}
+}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend .dot{width:10px;height:10px;border-radius:5px}
+
+/* segmented + filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters button{height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);color:var(--ink-2);font-size:14px}
+.filters button.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(5,7,6,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0;padding:22px 20px calc(22px + var(--safe-b));display:flex;flex-direction:column;gap:16px;animation:up .2s ease-out}
+@media (min-width:700px){ .scrim{align-items:center} .sheet{border-radius:24px;max-height:86vh} }
+@keyframes up{from{transform:translateY(24px);opacity:.4}} @keyframes fade{from{opacity:0}}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>span{font-size:14px;color:var(--muted)}
+.input{height:50px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-size:16px;width:100%}
+textarea.input{height:auto;min-height:120px;padding:14px;line-height:1.45;resize:vertical}
+.input:focus{outline:none;border-color:var(--go)}
+input[type=date].input,input[type=time].input{color-scheme:dark}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23A4AB9F' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:40px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--bg);padding:4px;border-radius:14px;border:1px solid var(--line)}
+.seg button{height:42px;border-radius:10px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--card-2);color:var(--ink);font-weight:600}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}
+.switch{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:var(--ink-2);transition:left .15s}
+.switch.on{background:var(--go)} .switch.on::after{left:23px;background:var(--go-ink)}
+details.more-opts summary{cursor:pointer;color:var(--muted);font-size:15px;list-style:none;min-height:40px;display:flex;align-items:center;gap:6px}
+details.more-opts summary::-webkit-details-marker{display:none}
+details.more-opts[open] summary{color:var(--ink)}
+details.more-opts .stack{gap:14px;padding-top:6px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:0 6px 0 18px;min-height:50px;display:flex;align-items:center;gap:10px;font-size:15px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:calc(100vw - 32px);animation:up .2s}
+.toast button{height:40px;padding:0 12px;border-radius:10px;font-weight:600;color:#2E5A24}
+@media (min-width:900px){ .toast{bottom:32px} }
+
+/* sign in */
+.signin{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+.signin .card{max-width:420px;width:100%;display:flex;flex-direction:column;gap:18px;padding:28px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="layer"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+/* =========================================================================
+   Calendar: a calm personal calendar.
+   No personal details live in this file: names, people and plans are
+   only ever stored in the signed-in user's own Firebase data.
+   - Same Firebase project and Google sign-in as BC Carpentry.
+   - Reads BC Carpentry data (users/{uid}/docs) and never writes to it.
+   - Keeps its own data in users/{uid}/cal.
+   - Every change goes through the Cal actions at the bottom, so a future
+     Claude assistant can use exactly the same ones. There is no "send".
+   ========================================================================= */
+const FB_CONFIG = {"apiKey":"AIzaSyCiEm6qE0dhsvV9H_0HPK_8DeJw1wr8zcY","authDomain":"bc-carpentry.firebaseapp.com","projectId":"bc-carpentry","storageBucket":"bc-carpentry.firebasestorage.app","messagingSenderId":"761084711633","appId":"1:761084711633:web:27650c21b1243d29fcabf0"};
+const BC_URL = "https://brendanchis44444.github.io/bc-carpentry/";
+const LS_KEY = "cal_v1";
+
+/* ---------- small utils ---------- */
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parseD = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
+const weekStart = s => { const d = parseD(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+const DOW = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const dayLong = s => { const d = parseD(s); return DOW[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()]; };
+const dayShort = s => { const d = parseD(s); return DOW[d.getDay()].slice(0, 3) + " " + d.getDate() + " " + MON[d.getMonth()].slice(0, 3); };
+const t12 = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + (m ? ":" + pad(m) : "") + (ap === "pm" && h < 12 ? "" : ""); };
+const tshort = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + (m ? ":" + pad(m) : "") + ap; };
+const t12full = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + ":" + pad(m) + " " + ap; };
+const minus = (t, mins) => { let [h, m] = t.split(":").map(Number); let x = h * 60 + m - mins; if (x < 0) x = 0; return pad(Math.floor(x / 60)) + ":" + pad(x % 60); };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = p => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const clone = o => JSON.parse(JSON.stringify(o));
+const nowIso = () => new Date().toISOString();
+const isoDay = iso => iso ? ymd(new Date(iso)) : "";
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
+const ago = d => { const n = daysBetween(d, today()); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? n + " days ago" : Math.round(n / 7) + " weeks ago"; };
+const inDays = d => { const n = daysBetween(today(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days"; };
+
+/* ---------- icons (stroke, currentColor) ---------- */
+const P = {
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  leaf:'<path d="M5 19c6 0 12-5 13-14-8 1-13 6-13 14z"/><path d="M5 19l6-6"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>',
+  msg:'<path d="M4 5h16v11H9l-5 4z"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  cog:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const ic = (n, s = 20, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+/* =========================================================================
+   Store: calendar docs (cal) + BC Carpentry docs (bc, read only)
+   ========================================================================= */
+const Store = { cal:{}, bc:{}, mode:"loading", user:null, col:null, bcCol:null, unsub:[], problem:"", synced:false };
+(function loadCache(){ try { const c = JSON.parse(lsGet(LS_KEY) || "null"); if (c) { Store.cal = c.cal || {}; Store.bc = c.bc || {}; } } catch(e){} })();
+let cacheT = null;
+function cacheLocal(){ clearTimeout(cacheT); cacheT = setTimeout(() => lsSet(LS_KEY, JSON.stringify({cal:Store.cal, bc:Store.bc})), 150); }
+function stripUndef(o){ return JSON.parse(JSON.stringify(o)); }
+function put(doc){
+  doc.updatedAt = nowIso();
+  if (!Store.col) doc._local = true; else delete doc._local;
+  Store.cal[doc.id] = doc; cacheLocal();
+  if (Store.col) Store.col.doc(doc.id).set(stripUndef(doc)).catch(onWriteErr);
+}
+function del(id){
+  delete Store.cal[id]; cacheLocal();
+  if (Store.col) Store.col.doc(id).delete().catch(onWriteErr);
+}
+function onWriteErr(e){ console.warn(e); if (e && e.code === "permission-denied") { Store.problem = "rules"; render(); } }
+const all = kind => Object.values(Store.cal).filter(d => d.kind === kind);
+const getItem = id => Store.cal[id];
+const settings = () => Store.cal.settings || {id:"settings", kind:"settings", morningTime:"07:00", lowDay:{on:false}};
+function saveSettings(patch){ const s = Object.assign(clone(settings()), patch); put(s); }
+
+/* ---------- Firebase ---------- */
+const FB = { auth:null, fs:null };
+async function initFirebase(){
+  if (!window.firebase) { Store.mode = "local"; render(); return; }
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    FB.fs = firebase.firestore();
+    try { await FB.fs.enablePersistence({synchronizeTabs:true}); } catch(e){}
+    FB.auth = firebase.auth();
+    FB.auth.getRedirectResult().catch(e => toast("Sign-in didn't finish. Try again."));
+    FB.auth.onAuthStateChanged(u => {
+      Store.unsub.forEach(f => f()); Store.unsub = [];
+      Store.user = u;
+      if (!u) { Store.col = null; Store.bcCol = null; Store.mode = lsGet("cal_local") ? "local" : "signedout"; render(); return; }
+      Store.mode = "cloud";
+      const base = FB.fs.collection("users").doc(u.uid);
+      Store.col = base.collection("cal"); Store.bcCol = base.collection("docs");
+      let first = true;
+      Store.unsub.push(Store.col.onSnapshot(snap => {
+        const fresh = {}; snap.forEach(d => fresh[d.id] = d.data());
+        if (first) {
+          first = false;
+          // anything made on this device before signing in gets copied up once
+          Object.values(Store.cal).filter(d => d._local && !fresh[d.id]).forEach(d => { delete d._local; fresh[d.id] = d; Store.col.doc(d.id).set(stripUndef(d)).catch(onWriteErr); });
+          pruneChanges(fresh);
+        }
+        Store.cal = fresh; Store.synced = true; Store.problem = Store.problem === "rules" ? "" : Store.problem; cacheLocal(); render();
+      }, err => { console.warn(err); Store.problem = err.code === "permission-denied" ? "rules" : "offline"; render(); }));
+      Store.unsub.push(Store.bcCol.onSnapshot(snap => {
+        const bc = {}; snap.forEach(d => { const x = d.data(); if (x && ["job","client","invoice","event","settings"].includes(x.kind || (d.id === "settings" ? "settings" : ""))) bc[d.id] = x; });
+        Store.bc = bc; cacheLocal(); render();
+      }, err => console.warn("BC link", err)));
+    });
+  } catch(e){ console.error(e); Store.mode = "local"; render(); }
+}
+async function signIn(){
+  const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({prompt:"select_account"});
+  try { await FB.auth.signInWithPopup(pr); }
+  catch(e){ if (e && ["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)) FB.auth.signInWithRedirect(pr); else if (e && e.code !== "auth/popup-closed-by-user") toast("Sign-in didn't work. Try again."); }
+}
+function pruneChanges(fresh){
+  const cut = addDays(today(), -30);
+  Object.values(fresh).filter(d => d.kind === "change" && isoDay(d.at) < cut).forEach(d => { delete fresh[d.id]; Store.col.doc(d.id).delete().catch(() => {}); });
+}
+
+/* =========================================================================
+   BC Carpentry link (read only). Everything here is worked out from BC data;
+   ticking one only writes a "bcMark" in the calendar's own data.
+   ========================================================================= */
+const bcAll = k => Object.values(Store.bc).filter(d => d.kind === k);
+const bcClient = id => Store.bc[id] || {};
+const jobLabel = j => j ? ([clientShort(j), j.title].filter(Boolean).join(": ") || "a job") : "";
+function clientShort(j){ const c = bcClient(j.clientId); return (c.name || "").trim(); }
+const invLabel = i => { const j = Store.bc[i.jobId]; if (j && j.title) return j.title; const c = bcClient(i.clientId); return c.name || ("invoice " + (i.number || "")).trim(); };
+const mark = ref => Store.cal["bc_" + ref.replace(/[^\w-]/g, "_")];
+function markHides(m){ if (!m) return false; if (m.snoozedUntil) return m.snoozedUntil > today(); if (m.status === "done") return !m.resurface || daysBetween(isoDay(m.at), today()) < 7; return false; }
+
+function bcEntries(){
+  const T = today(), out = [];
+  if (!Object.keys(Store.bc).length) return out;
+  // calendar events from BC Carpentry
+  bcAll("event").forEach(e => {
+    if (!e.date) return;
+    const j = Store.bc[e.jobId];
+    const title = e.title || (j ? jobLabel(j) : "Work");
+    const area = e.type === "personal" ? "life" : "work";
+    out.push({ key:"bcev:" + e.id, bc:true, type:"event", area, title, date:e.date, end:e.end_date || "", start:e.start || "", finish:e.finish || "", where:e.where || "", note:"From BC Carpentry" });
+  });
+  // quote follow-ups (same 7-day rule BC Carpentry uses)
+  bcAll("job").filter(j => j.status === "quoted" && j.quoteDate && daysBetween(j.quoteDate, T) >= 7).forEach(j => {
+    const ref = "fu:" + j.id + ":" + j.quoteDate; const m = mark(ref); if (markHides(m)) return;
+    out.push({ key:"bc:" + ref, ref, resurface:true, bc:true, type:"todo", area:"work", size:"small", title:"Follow up the quote: " + jobLabel(j), waitSince:addDays(j.quoteDate, 7), date:addDays(j.quoteDate, 7), note:"Quote sent " + ago(j.quoteDate) });
+  });
+  // finished jobs with no invoice yet
+  const invoicedJobs = new Set(bcAll("invoice").map(i => i.jobId).filter(Boolean));
+  bcAll("job").filter(j => j.status === "done" && !invoicedJobs.has(j.id)).forEach(j => {
+    const ref = "inv:" + j.id; const m = mark(ref); if (markHides(m)) return;
+    out.push({ key:"bc:" + ref, ref, resurface:true, bc:true, type:"todo", area:"work", size:"small", title:"Send the invoice for " + jobLabel(j), note:"Job finished, no invoice yet", mins:"About 5 min" });
+  });
+  // invoices due / overdue
+  bcAll("invoice").filter(i => i.status === "sent" && i.due).forEach(i => {
+    if (i.due >= T) { out.push({ key:"bcdue:" + i.id, bc:true, type:"event", area:"work", title:"Invoice due: " + invLabel(i), date:i.due, allDay:true, note:"From BC Carpentry" }); return; }
+    const ref = "od:" + i.id + ":" + i.due; const m = mark(ref); if (markHides(m)) return;
+    out.push({ key:"bc:" + ref, ref, resurface:true, bc:true, type:"todo", area:"work", size:"small", title:"Check in about the invoice: " + invLabel(i), waitSince:i.due, date:i.due, note:"Was due " + ago(i.due) });
+  });
+  // renewals (licence, insurance, rego...) 2 weeks before
+  const s = Store.bc.settings; (s && s.renewals || []).filter(r => r.date).forEach(r => {
+    const lead = daysBetween(T, r.date); if (lead > 14 || lead < -60) return;
+    const ref = "rn:" + r.id + ":" + r.date; const m = mark(ref); if (markHides(m)) return;
+    out.push({ key:"bc:" + ref, ref, bc:true, type:"todo", area:"work", size:"small", title:"Renew: " + r.name, date:r.date, upcoming:lead > 0, note:lead > 0 ? "Due " + inDays(r.date) : "Was due " + ago(r.date) });
+  });
+  return out;
+}
+function bcWins(){
+  const cut = addDays(today(), -60);
+  return bcAll("invoice").filter(i => i.status === "paid" && i.paidDate && i.paidDate >= cut)
+    .map(i => ({ id:"bcwin:" + i.id, text:"Got paid for " + invLabel(i), date:i.paidDate, source:"bc" }));
+}
+
+/* =========================================================================
+   Items and when they show
+   ========================================================================= */
+const LOOKBACK = { week:7, fortnight:14, month:31, year:366 };
+function occursOn(it, d){
+  const r = it.repeat; const from = it.date || isoDay(it.createdAt) || today();
+  if (!r || !r.every) return it.date === d;
+  if (d < from) return false;
+  switch (r.every) {
+    case "day": return true;
+    case "week": return r.on === "any" ? false : parseD(d).getDay() === parseD(from).getDay();
+    case "fortnight": return daysBetween(from, d) % 14 === 0;
+    case "month": return parseD(d).getDate() === parseD(from).getDate();
+    case "year": return d.slice(5) === from.slice(5);
+  }
+  return false;
+}
+const doneId = (id, key) => "done_" + id + "@" + key;
+const isDone = (id, key) => !!Store.cal[doneId(id, key)];
+const areaOf = it => it.area || (it.type === "event" ? "appt" : "life");
+const AREA_NAME = { work:"Work", appt:"Appointment", life:"Life" };
+
+/* the open occurrence of an item as of today, or null */
+function currentEntry(it){
+  const T = today(), r = it.repeat;
+  if (it.status === "done" && !(r && r.every)) return null;
+  if (it.snoozedUntil && it.snoozedUntil > T) return null;
+  const base = { item:it, id:it.id, type:it.type, area:areaOf(it), title:it.title, start:it.start || "", mustDo:!!it.mustDo, size:it.size || "small" };
+  if (!r || !r.every) {
+    const remind = it.remindDays || 0;
+    if (it.date && it.date > T) { if (daysBetween(T, it.date) <= remind && it.type !== "event") return Object.assign(base, { key:"once", date:it.date, upcoming:true }); return null; }
+    if (it.type === "event") return it.date === T ? Object.assign(base, { key:"once", date:it.date }) : null;
+    return Object.assign(base, { key:"once", date:it.date || "", waitSince:it.date || isoDay(it.createdAt) });
+  }
+  if (r.every === "day") return isDone(it.id, T) ? null : Object.assign(base, { key:T, date:T, daily:true });
+  if (r.every === "week" && r.on === "any") { const k = "w" + weekStart(T); return isDone(it.id, k) ? null : Object.assign(base, { key:k, date:"", thisWeek:true }); }
+  // upcoming within reminder window
+  const remind = it.remindDays || 0;
+  for (let i = 1; i <= remind; i++) { const d = addDays(T, i); if (occursOn(it, d)) { if (!isDone(it.id, d)) return Object.assign(base, { key:d, date:d, upcoming:true }); break; } }
+  // most recent occurrence not done (missed ones wait until the next one)
+  for (let i = 0; i <= (LOOKBACK[r.every] || 7); i++) {
+    const d = addDays(T, -i);
+    if (occursOn(it, d)) {
+      if (isDone(it.id, d)) return null;
+      if (it.type === "event" && d !== T) return null;
+      return Object.assign(base, { key:d, date:d, waitSince:d });
+    }
+  }
+  return null;
+}
+function bcAsEntry(b){ return Object.assign({ id:b.key, item:null, mustDo:false, size:b.size || "small" }, b); }
+
+/* everything open today that can be ticked */
+function openEntries(){
+  const T = today(), out = [];
+  all("item").forEach(it => { if (it.type === "event") return; const e = currentEntry(it); if (e) out.push(e); });
+  bcEntries().filter(b => b.type === "todo").forEach(b => { if (b.upcoming || !b.date || b.date <= T || b.waitSince) out.push(bcAsEntry(b)); });
+  return out;
+}
+/* what's on a given day (for Today's "Booked" and the Week) */
+function dayEntries(d, opts = {}){
+  const out = [];
+  all("item").forEach(it => {
+    const r = it.repeat;
+    if (r && r.every === "day") return;          // daily things only show on Today
+    if (r && r.every === "week" && r.on === "any") return;
+    if (!(r && r.every) && it.status === "done" && it.type !== "event") return;
+    if (!occursOn(it, d)) return;
+    if (it.type !== "event" && !(r && r.every) && it.snoozedUntil && it.snoozedUntil > d) return;
+    out.push({ id:it.id, item:it, type:it.type, area:areaOf(it), title:it.title, start:it.start || "", end:it.end || "", date:d, key:(r && r.every) ? d : "once", mustDo:!!it.mustDo, done:isDone(it.id, (r && r.every) ? d : "once") || it.status === "done" });
+  });
+  bcEntries().forEach(b => {
+    if (b.type === "event") { if (b.date === d || (b.end && b.date <= d && b.end >= d)) out.push(bcAsEntry(b)); }
+    else if (opts.withBcTodos && b.date === d && !b.upcoming) out.push(bcAsEntry(b));
+  });
+  return out.sort((a, b) => (a.start || "99").localeCompare(b.start || "99") || a.title.localeCompare(b.title));
+}
+
+/* ---------- picking the first thing ---------- */
+const SIZE_RANK = { tiny:0, small:1, big:3 };
+function score(e){
+  const T = today();
+  const due = e.date && e.date <= T;
+  if (e.mustDo && (due || e.thisWeek)) return -1000 + (e.date ? daysBetween(T, e.date) : 0);
+  let s = (SIZE_RANK[e.size] ?? 1) * 10;
+  const wait = e.waitSince ? daysBetween(e.waitSince, T) : 0;
+  s -= Math.min(wait, 21);
+  if (e.date === T) s -= 6;
+  if (e.type === "reply") s -= 4;
+  if (e.upcoming) s += 40;
+  if (e.daily) s += 6;               // daily habits happen anyway; keep them as a second thing
+  if (e.thisWeek) s += 8 - (parseD(T).getDay() === 0 ? 20 : (parseD(T).getDay() + 6) % 7 * 2);
+  return s;
+}
+function rankedToday(){ return openEntries().sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title)); }
+function firstThing(ranked){
+  const T = today(), s = settings();
+  if (s.pick && s.pick.date === T) { const keep = ranked.find(e => entryKey(e) === s.pick.k); if (keep) return keep; }
+  const f = ranked[0] || null;
+  if (f && Store.mode !== "loading") { const k = entryKey(f); if (!s.pick || s.pick.date !== T || s.pick.k !== k) setTimeout(() => saveSettings({ pick:{ date:T, k } }), 0); }
+  return f;
+}
+const entryKey = e => e.id + "|" + e.key;
+
+/* =========================================================================
+   Cal actions. The app and a future Claude assistant both use these.
+   There is deliberately no way to send a message.
+   ========================================================================= */
+function logChange(who, action, id, before, after){
+  if (who !== "claude" && action === "complete") return; // keep the log light; Claude's changes are always logged
+  put({ id:uid("ch"), kind:"change", who, action, itemId:id, before:before || null, after:after || null, at:nowIso() });
+}
+const Cal = {
+  listItems(opts = {}){ return all("item").filter(it => !opts.area || it.area === opts.area).map(clone); },
+  addItem(fields, who = "me"){
+    const it = Object.assign({ id:uid("it"), kind:"item", title:"", type:"todo", area:"life", size:"small", status:"open", source:who, createdAt:nowIso() }, fields);
+    if (who === "claude") it.unseen = true;
+    put(it); logChange(who, "add", it.id, null, clone(it)); return it;
+  },
+  updateItem(id, patch, who = "me"){
+    const it = getItem(id); if (!it) return null; const before = clone(it);
+    Object.assign(it, patch); put(it); logChange(who, "update", id, before, clone(it)); return it;
+  },
+  setDraft(id, draft, who = "me"){ const it = getItem(id); if (!it) return null; return Cal.updateItem(id, { reply:Object.assign({}, it.reply, { draft }) }, who); },
+  snoozeItem(entry, until, who = "me"){
+    if (entry.ref) { const id = "bc_" + entry.ref.replace(/[^\w-]/g, "_"); const prev = Store.cal[id]; put({ id, kind:"bcMark", ref:entry.ref, status:"snoozed", snoozedUntil:until, at:nowIso() }); return () => prev ? put(prev) : del(id); }
+    const it = getItem(entry.id); if (!it) return () => {};
+    const before = it.snoozedUntil || null; Cal.updateItem(it.id, { snoozedUntil:until }, who);
+    return () => Cal.updateItem(it.id, { snoozedUntil:before }, who);
+  },
+  completeItem(entry, who = "me"){
+    const T = today(), undo = [];
+    if (entry.ref) {
+      const id = "bc_" + entry.ref.replace(/[^\w-]/g, "_"); const prev = Store.cal[id];
+      put({ id, kind:"bcMark", ref:entry.ref, status:"done", resurface:!!entry.resurface, at:nowIso() });
+      undo.push(() => prev ? put(prev) : del(id));
+    } else {
+      const it = getItem(entry.id); if (!it) return () => {};
+      if (!(it.repeat && it.repeat.every)) { const prev = it.status; it.status = "done"; it.doneAt = nowIso(); put(it); undo.push(() => { const x = getItem(it.id); if (x) { x.status = prev || "open"; delete x.doneAt; put(x); } }); }
+    }
+    const did = doneId(entry.id.replace(/[^\w:-]/g, "_"), entry.key || "once");
+    put({ id:did, kind:"done", itemId:entry.id, key:entry.key || "once", title:entry.title, area:entry.area, at:nowIso(), day:T });
+    undo.push(() => del(did));
+    const winText = entry.mustDo ? "Done on time: " + entry.title : entry.type === "reply" ? "Replied to " + ((entry.item && entry.item.reply && entry.item.reply.person) || "a text") : entry.ref && entry.ref.startsWith("fu:") ? "Followed up a quote" : "";
+    if (winText) { const w = Cal.addWin(winText, "auto"); undo.push(() => del(w.id)); }
+    logChange(who, "complete", entry.id, null, { key:entry.key });
+    return () => undo.forEach(f => f());
+  },
+  addWin(text, source = "me"){ const w = { id:uid("win"), kind:"win", text, date:today(), source, createdAt:nowIso() }; put(w); return w; },
+  removeItem(id, who = "me"){
+    if (who === "claude") { Cal.updateItem(id, { removeSuggested:true }, who); return null; } // Claude can only suggest it
+    const it = getItem(id); if (!it) return null; const before = clone(it); del(id); logChange(who, "remove", id, before, null);
+    return () => put(before);
+  }
+};
+window.Cal = Cal; // the door a future assistant uses
+
+/* =========================================================================
+   UI
+   ========================================================================= */
+const UI = { route:"today", param:"", filter:"all", openGroups:{}, swap:0, weekOf:null };
+function parseRoute(){ const h = (location.hash || "#today").slice(1).split("/"); UI.route = h[0] || "today"; UI.param = decodeURIComponent(h[1] || ""); }
+window.addEventListener("hashchange", () => { parseRoute(); render(); window.scrollTo(0, 0); });
+const go = r => { location.hash = r; };
+
+function areaChip(area, extra){ return `<span class="chip ${area}">${AREA_NAME[area] || "Life"}${extra ? " · " + esc(extra) : ""}</span>`; }
+function metaFor(e){
+  const T = today(), bits = [];
+  if (e.bc) bits.push(e.note || "From BC Carpentry");
+  else {
+    bits.push(e.type === "reply" ? "Text" : AREA_NAME[e.area] || "Life");
+    if (e.type === "reply" && e.item && e.item.reply && e.item.reply.draft) bits.push("draft ready");
+    else if (e.mustDo) bits.push("must do");
+    if (e.upcoming && e.date) bits.push(inDays(e.date));
+    else if (e.thisWeek) bits.push("this week");
+    else if (e.daily) bits.push("today");
+    else if (e.waitSince && daysBetween(e.waitSince, T) >= 2) bits.push(e.date && e.date < T ? "since " + dayShort(e.date).slice(0, 3) + (daysBetween(e.date, T) > 6 ? " " + dayShort(e.date).slice(4) : "") : "added " + ago(e.waitSince));
+    else if (e.date === T) bits.push("today");
+  }
+  return bits.join(" · ");
+}
+function metaClass(e){ return e.type === "reply" || (e.type === "reply" && e.item && e.item.reply && e.item.reply.draft) ? "work" : e.area; }
+
+function tickBtn(e, label = "Tick done"){ return `<button class="tick" data-act="tick" data-k="${esc(entryKey(e))}" aria-label="${label}: ${esc(e.title)}">${ic("check", 16, 3)}</button>`; }
+function rowLi(e){
+  return `<div class="li">${tickBtn(e)}<div class="txt click" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0"><span class="ti">${esc(e.title)}</span><span class="me ${e.type === "reply" ? "work" : e.area}">${esc(metaFor(e))}</span></div></div>`;
+}
+function findEntry(k){
+  const [id, key] = k.split("|");
+  const e = openEntries().find(x => x.id === id && String(x.key) === key);
+  if (e) return e;
+  const it = getItem(id); if (it) return Object.assign(currentEntry(it) || {}, { id, key, item:it, title:it.title, type:it.type, area:areaOf(it), mustDo:!!it.mustDo });
+  const b = bcEntries().find(x => x.key === id); return b ? bcAsEntry(b) : null;
+}
+
+/* ---------- shell ---------- */
+function shell(content, opts = {}){
+  const tabs = [["today","Today","sun"],["week","Week","cal"],["list","List","list"],["wins","Wins","star"]];
+  const on = r => UI.route === r || (r === "today" && UI.route === "item" && false);
+  const sync = Store.mode === "cloud" ? (Store.problem === "rules" ? "Sync is blocked, see Settings" : Store.synced ? "Synced" + (Object.keys(Store.bc).length ? " · BC Carpentry linked" : "") : "Connecting…") : "On this device only";
+  return `<div class="app">
+    <nav class="rail" aria-label="Main">
+      <span class="brand">Calendar</span>
+      <button class="btn go" data-act="add" style="justify-content:flex-start;margin:0 0 14px;padding:0 14px">${ic("plus", 18, 2.2)}Add something</button>
+      ${tabs.map(([r, l, i]) => `<a class="nl ${on(r) ? "on" : ""}" href="#${r}">${ic(i)}${l}</a>`).join("")}
+      <a class="nl ${UI.route === "settings" ? "on" : ""}" href="#settings">${ic("cog")}Settings</a>
+      <div class="grow"></div>
+      <button class="pill" data-act="lowon" style="height:48px;border-radius:14px;justify-content:flex-start;padding:0 14px;background:transparent">${ic("leaf", 18).replace('currentColor', '#8FC27F')}Low day</button>
+      <span class="sync">${esc(sync)}</span>
+    </nav>
+    <div class="main">${content}</div>
+    <nav class="nav" aria-label="Main">${tabs.map(([r, l, i]) => `<a class="${on(r) ? "on" : ""}" href="#${r}">${ic(i, 22)}${l}</a>`).join("")}</nav>
+    ${opts.fab === false ? "" : `<button class="fab" data-act="add" aria-label="Add something">${ic("plus", 26, 2.2)}</button>`}
+  </div>`;
+}
+function problemBanner(){
+  if (Store.problem === "rules") return `<div class="banner"><b>Sync is blocked by your Firebase rules.</b> Your changes are kept on this device. Open Settings to see the one-line fix.</div>`;
+  return "";
+}
+
+/* ---------- Today ---------- */
+function myName(){ const s = settings(); if (s.name) return s.name; const d = Store.user && Store.user.displayName; return d ? d.split(" ")[0] : ""; }
+function greeting(){ const h = new Date().getHours(), n = myName(); return (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + (n ? ", " + n : ""); }
+function pickWin(){
+  const wins = allWins().filter(w => w.date >= addDays(today(), -30));
+  if (!wins.length) return null;
+  const n = parseD(today()).getDate() + UI.swap; return wins[n % wins.length];
+}
+function allWins(){ return all("win").concat(bcWins()).sort((a, b) => (b.date || "").localeCompare(a.date || "")); }
+function winLine(w, label){
+  return `<div class="winrow">${ic("star", 18).replace('currentColor', '#E5B877')}<div class="stack" style="gap:3px;flex:1">${label ? `<span class="small faint">${esc(label)}</span>` : ""}<span class="ti">${esc(w.text)}</span></div></div>`;
+}
+function bookedList(T){
+  const items = dayEntries(T).filter(e => e.type === "event" || e.start);
+  if (!items.length) return "";
+  return `<div class="stack"><span class="label">Booked today</span><div class="list">${items.map(e => {
+    const leave = e.area === "appt" && e.start ? "leave by " + t12full(minus(e.start, 20)) : "";
+    const meta = [e.bc ? "Work" : AREA_NAME[e.area], e.where, leave].filter(Boolean).join(" · ");
+    return `<div class="li click" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0"><span class="time">${e.start ? esc(tshort(e.start)) : "All day"}</span><span class="bar ${e.area}"></span><div class="txt"><span class="ti">${esc(e.title)}</span><span class="me">${esc(meta)}</span></div>${e.done ? `<span class="small faint">done</span>` : ""}</div>`;
+  }).join("")}</div></div>`;
+}
+function viewToday(){
+  const s = settings(), T = today();
+  if (s.lowDay && s.lowDay.on) return viewLow();
+  const ranked = rankedToday();
+  const first = firstThing(ranked);
+  const rest = ranked.filter(e => e !== first);
+  const then = rest.slice(0, 2);
+  const replies = ranked.filter(e => e.type === "reply");
+  const win = pickWin();
+  const doneToday = all("done").filter(d => d.day === T).length;
+  const seeded = all("item").length > 0 || s.seeded;
+  const firstCard = first ? `
+    <div class="card first">
+      <span class="eyebrow">${doneToday ? "Next thing" : "Your first thing"}</span>
+      <span class="t">${esc(first.title)}</span>
+      <div class="chips">${first.bc ? `<span class="chip work">Work · from BC Carpentry</span>` : first.type === "reply" ? `<span class="chip work">Text · draft ${first.item && first.item.reply && first.item.reply.draft ? "ready" : "to write"}</span>` : areaChip(first.area, first.mustDo ? "must do" : "")}${first.mins ? `<span class="chip">${esc(first.mins)}</span>` : first.size === "tiny" ? `<span class="chip">Tiny</span>` : ""}${first.upcoming && first.date ? `<span class="chip">${esc(inDays(first.date))}</span>` : ""}</div>
+      <div class="row" style="flex-wrap:wrap">
+        ${first.type === "reply" ? `<button class="btn go big wide" data-act="open" data-k="${esc(entryKey(first))}">${ic("msg")}Open the draft</button>` : `<button class="btn go big wide" data-act="tick" data-k="${esc(entryKey(first))}">${ic("check", 20, 2.2)}Done</button>`}
+        ${first.bc ? `<a class="btn big" href="${BC_URL}" target="_blank" rel="noopener">Open BC Carpentry</a>` : ""}
+        <button class="btn big plain" data-act="notnow" data-k="${esc(entryKey(first))}">Not now</button>
+      </div>
+    </div>` : `
+    <div class="card first">
+      <span class="eyebrow">All clear</span>
+      <span class="t">${doneToday ? "That's everything for today. Nice work." : "Nothing needs you right now."}</span>
+      <div class="row"><button class="btn go big" data-act="add">${ic("plus", 20, 2.2)}Add something</button></div>
+    </div>`;
+  const thenHtml = then.length ? `<div class="stack"><span class="label">Then, when you're ready</span>${then.map(e => `<div class="plainrow">${tickBtn(e)}<span class="ti" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0">${esc(e.title)}</span><span class="small ${e.type === "reply" ? "" : "faint"}" style="${e.type === "reply" ? "color:var(--work-ink)" : ""}">${e.type === "reply" ? "Draft ready" : esc(e.bc ? "Work" : AREA_NAME[e.area])}</span></div>`).join("")}${rest.length > 2 ? `<a href="#list" style="font-size:15px;padding:6px 2px">See the whole list (${rest.length + 1})</a>` : ""}</div>` : "";
+  const setup = !seeded ? `<div class="card stack" style="gap:14px"><span style="font-size:18px;font-weight:600">Add your usual things?</span><span class="muted" style="line-height:1.45">A daily dog walk, a weekly call to family, one small thing with your partner each week, and a reminder to set your reporting day. You fill in the names, and can change or remove any of them later.</span><div class="row"><button class="btn go" data-act="seedform">Set them up</button><button class="btn plain" data-act="noseed">Not now</button></div></div>` : "";
+  const unseen = all("item").filter(it => it.unseen);
+  const claudeNote = unseen.length ? `<div class="banner">${unseen.length} new from Claude: ${unseen.slice(0, 3).map(it => esc(it.title)).join(", ")}. <a href="#list">Have a look</a></div>` : "";
+  const side = `
+    ${bookedList(T)}
+    ${replies.length && first && first.type !== "reply" ? `<div class="card stack" style="gap:12px;padding:18px"><span style="font-size:15px;font-weight:600">Texts to reply to · ${replies.length}</span>${replies.slice(0, 3).map(e => `<div class="row between"><div class="stack" style="gap:2px;min-width:0"><span>${esc((e.item.reply && e.item.reply.person) || e.title)}</span><span class="small muted">${esc((e.item.reply && e.item.reply.about) || "")}${e.item.reply && e.item.reply.draft ? " · draft ready" : ""}</span></div><button class="btn sm" data-act="open" data-k="${esc(entryKey(e))}">Open</button></div>`).join("")}</div>` : ""}
+    ${win ? winLine(win, "A recent win") : ""}`;
+  return shell(`<div class="page">
+    ${problemBanner()}${claudeNote}
+    <div class="row between" style="align-items:flex-start">
+      <div class="stack" style="gap:4px"><span class="hello">${greeting()}</span><h1 class="h1">${dayLong(T).replace(/ (\w+)$/, (m, mo) => " " + (window.innerWidth < 900 ? mo.slice(0, 3) : mo))}</h1></div>
+      <button class="pill" data-act="lowon" style="flex:none">${ic("leaf", 18)}Low day</button>
+    </div>
+    <div class="today-grid">
+      <div class="col-main">${firstCard}${thenHtml}${setup}</div>
+      <div class="col-side">${side}</div>
+    </div>
+  </div>`);
+}
+
+/* ---------- Low day ---------- */
+function tinyPool(){
+  const ranked = rankedToday();
+  const must = ranked.filter(e => e.mustDo && (e.date && e.date <= today() || e.thisWeek));
+  if (must.length) return { list:must, must:true };
+  const tiny = ranked.filter(e => e.size === "tiny" && !e.upcoming);
+  if (tiny.length) return { list:tiny, must:false };
+  return { list:[{ id:"rest", key:today(), title:"Have a glass of water and a sit outside", fake:true }], must:false };
+}
+function viewLow(){
+  const s = settings(), T = today();
+  const ask = s.lowDay.askedOn !== T && s.lowDay.since !== T;
+  const pool = tinyPool(); const one = pool.list[UI.swap % pool.list.length];
+  const win = pickWin();
+  const doneNow = UI.lowDone === T;
+  const others = rankedToday().filter(e => e.mustDo && e !== one && ((e.date && e.date <= T) || e.thisWeek)).length;
+  return `<div class="page low">
+    <div class="row between"><span class="row" style="gap:8px;color:var(--muted);font-size:15px">${ic("leaf", 18).replace('currentColor', '#8FC27F')}Low day${window.innerWidth >= 900 ? " · " + esc(dayLong(T)) : ""}</span><button class="btn plain sm" data-act="lowoff">Back to normal</button></div>
+    ${ask ? `<div class="card stack" style="gap:14px;max-width:520px;align-self:center;width:100%;margin-top:16px"><span style="font-size:18px;font-weight:600">Still a low day?</span><div class="row"><button class="btn go wide" data-act="lowyes">Yes, keep it quiet</button><button class="btn wide" data-act="lowoff">Back to normal</button></div></div>` : ""}
+    <div class="centre">
+      ${doneNow ? `<div class="stack" style="align-items:center;text-align:center;gap:12px"><span class="muted" style="font-size:16px">Done</span><span class="one">That's today sorted.</span><span class="muted" style="font-size:16px">Rest up. Nothing else is needed.</span></div>` : `
+      <div class="stack" style="align-items:center;text-align:center;gap:10px"><span class="muted" style="font-size:16px">${pool.must ? "Just this one today. It can't wait." : "Just this one today"}</span><span class="one">${esc(one.title)}</span><span class="muted" style="font-size:16px">${pool.must ? "Then you're done." : "That counts."}</span></div>
+      <button class="btn go doneit" data-act="lowdone" data-k="${esc(one.fake ? "" : entryKey(one))}">${ic("check", 22, 2.2)}Done it</button>
+      ${pool.list.length > 1 || one.fake ? `<button class="btn plain" data-act="swap">Swap for another tiny one</button>` : ""}`}
+    </div>
+    <div class="stack" style="align-items:center;gap:14px">
+      ${win ? `<div style="max-width:520px;width:100%">${winLine(win, "A real win, from " + (daysBetween(win.date, T) < 7 ? DOW[parseD(win.date).getDay()] : dayShort(win.date)))}</div>` : ""}
+      <span class="small faint" style="text-align:center;line-height:1.5;font-size:14px">${others ? "One other must-do is waiting, it'll show tomorrow." : "Nothing else is due today."}<br>Everything else will wait for you.</span>
+    </div>
+  </div>`;
+}
+
+/* ---------- List ---------- */
+function viewList(){
+  const T = today(), f = UI.filter;
+  let open = rankedToday();
+  // future dated things too
+  const future = all("item").filter(it => it.type !== "event" && it.status !== "done" && !(it.repeat && it.repeat.every) && ((it.date && it.date > T) || (it.snoozedUntil && it.snoozedUntil > T)))
+    .map(it => ({ id:it.id, item:it, key:"once", type:it.type, area:areaOf(it), title:it.title, date:it.snoozedUntil && it.snoozedUntil > (it.date || "") ? it.snoozedUntil : it.date, upcoming:true, mustDo:!!it.mustDo }))
+    .filter(e => !open.some(o => o.id === e.id));
+  const match = e => f === "all" || (f === "texts" ? e.type === "reply" : (e.bc ? "work" : e.area) === f);
+  open = open.filter(match);
+  const waiting = open.filter(e => !e.upcoming && e.waitSince && daysBetween(e.waitSince, T) >= 7);
+  const anytime = open.filter(e => !waiting.includes(e));
+  const later = future.filter(match).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const group = (name, key, arr, first5 = 5) => {
+    if (!arr.length) return "";
+    const showAll = UI.openGroups[key]; const shown = showAll ? arr : arr.slice(0, first5);
+    return `<div class="stack"><span class="label">${name}</span><div class="list">${shown.map(rowLi).join("")}</div>${arr.length > shown.length ? `<button class="more" data-act="showgroup" data-g="${key}">Show ${arr.length - shown.length} more</button>` : ""}</div>`;
+  };
+  const laterHtml = later.length ? (UI.openGroups.later ? group("Coming up", "later", later, 99) : `<button class="more" data-act="showgroup" data-g="later">Coming up later (${later.length})</button>`) : "";
+  const body = (waiting.length || anytime.length) ? group("Been waiting a while", "waiting", waiting) + group(waiting.length ? "Anytime" : "On your list", "anytime", anytime) : `<div class="empty">${f === "all" ? "Your list is clear." : "Nothing here right now."}</div>`;
+  return shell(`<div class="page narrow">
+    ${problemBanner()}
+    <div class="row between"><div class="stack" style="gap:4px"><h1 class="h1">Your list</h1><span class="sub">Things stay here until you tick them.</span></div><button class="btn go addtop" data-act="add">${ic("plus", 18, 2.2)}Add</button></div>
+    <div class="filters" role="group" aria-label="Show">${[["all","All"],["work","Work"],["appt","Appts"],["life","Life"],["texts","Texts"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-act="filter" data-f="${k}">${l}</button>`).join("")}</div>
+    ${body}${laterHtml}
+  </div>`);
+}
+
+/* ---------- Week ---------- */
+function viewWeek(){
+  const T = today(); const ws = UI.weekOf || weekStart(T);
+  const days = Array.from({length:7}, (_, i) => addDays(ws, i));
+  const per = days.map(d => ({ d, items:dayEntries(d, { withBcTodos:true }) }));
+  const range = (() => { const a = parseD(days[0]), b = parseD(days[6]); return a.getDate() + (a.getMonth() !== b.getMonth() ? " " + MON[a.getMonth()].slice(0, 3) : "") + " to " + b.getDate() + " " + MON[b.getMonth()].slice(0, 3); })();
+  const when = e => e.start ? t12full(e.start) : e.type === "event" ? (e.title.startsWith("Invoice due") ? "Due" : "All day") : e.mustDo ? "Must do" : "To do";
+  const mobile = `<div class="days">${per.map(({ d, items }) => `<div class="day ${d === T ? "today" : ""}"><span class="dn"><span class="w">${DOW[parseD(d).getDay()].slice(0, 3)}</span><span class="n">${parseD(d).getDate()}</span></span><div class="evs">${items.length ? items.map(e => `<span class="ev" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0"><span class="dot ${e.area}"></span><span style="${e.done ? "color:var(--faint);text-decoration:line-through" : ""}">${e.start ? esc(tshort(e.start)) + " " : ""}${esc(e.title)}</span>${e.mustDo ? `<span class="chip appt" style="padding:2px 8px;font-size:12px">must do</span>` : ""}</span>`).join("") : `<span class="small faint">Free</span>`}</div></div>`).join("")}</div>`;
+  const desktop = `<div class="weekgrid">${per.map(({ d, items }) => `<div class="wcol ${d === T ? "today" : ""}"><span class="hd">${DOW[parseD(d).getDay()].slice(0, 3).toUpperCase()} ${parseD(d).getDate()}${d === T ? " · today" : ""}</span>${items.map(e => `<button class="blk ${e.area}" data-act="open" data-k="${esc(entryKey(e))}"><span class="tm">${esc(when(e))}</span><span class="tt" style="${e.done ? "text-decoration:line-through;opacity:.6" : ""}">${esc(e.title)}</span></button>`).join("")}</div>`).join("")}</div>`;
+  return shell(`<div class="page">
+    ${problemBanner()}
+    <div class="row between" style="flex-wrap:wrap;gap:14px">
+      <div class="row"><button class="iconbtn" data-act="wk" data-d="-7" aria-label="Previous week">${ic("left", 18, 2)}</button><div class="stack" style="gap:2px;padding:0 4px"><h1 class="h1" style="font-size:24px">${ws === weekStart(T) ? "This week" : range}</h1>${ws === weekStart(T) ? `<span class="sub">${range}</span>` : `<button class="sub" data-act="wk" data-d="0" style="text-align:left;color:var(--go)">Back to this week</button>`}</div><button class="iconbtn" data-act="wk" data-d="7" aria-label="Next week">${ic("right", 18, 2)}</button></div>
+      <div class="row" style="gap:16px;flex-wrap:wrap"><div class="legend"><span><i class="dot work"></i>Work</span><span><i class="dot appt"></i>Appointments</span><span><i class="dot life"></i>Life</span></div><button class="btn go addtop" data-act="add">${ic("plus", 18, 2.2)}Add</button></div>
+    </div>
+    ${mobile}${desktop}
+    <span class="small faint" style="text-align:center">Work items come in from BC Carpentry by themselves. Daily things like dog walks only show on Today.</span>
+  </div>`);
+}
+
+/* ---------- Wins (done and next) ---------- */
+function viewWins(){
+  const T = today();
+  const done = all("done").filter(d => d.day === T).sort((a, b) => a.at.localeCompare(b.at));
+  const ranked = rankedToday(); const next = ranked[0];
+  const ws = weekStart(T);
+  const wins = allWins();
+  const thisWeek = wins.filter(w => w.date >= ws);
+  const earlier = wins.filter(w => w.date < ws).slice(0, UI.openGroups.wins ? 60 : 5);
+  const tm = iso => { const d = new Date(iso); return t12full(pad(d.getHours()) + ":" + pad(d.getMinutes())).replace(" am", "").replace(" pm", ""); };
+  return shell(`<div class="page narrow">
+    ${problemBanner()}
+    <div class="row between"><h1 class="h1">Done and next</h1><button class="btn addtop" data-act="addwin">${ic("plus", 18, 2)}Add a win</button></div>
+    <div class="stack"><span class="label">Done today${done.length ? " · " + done.length : ""}</span>
+      ${done.length ? `<div class="stack" style="gap:2px">${done.map(d => `<div class="plainrow"><span class="tick on" style="width:24px;height:24px">${ic("check", 14, 3)}</span><span style="font-size:16px;color:var(--ink-2);flex:1">${esc(d.title)}</span><span class="small faint">${tm(d.at)}</span></div>`).join("")}</div>` : `<span class="empty">Nothing ticked yet today. That's fine.</span>`}
+    </div>
+    ${next ? `<div class="card stack" style="gap:12px;padding:18px"><span class="eyebrow">Next</span><span style="font-size:20px;font-weight:600;line-height:1.3">${esc(next.title)}</span><span class="small muted">${esc(metaFor(next))}</span><div class="row"><button class="btn go wide" data-act="${next.type === "reply" ? "open" : "tick"}" data-k="${esc(entryKey(next))}">${next.type === "reply" ? "Open the draft" : "Done"}</button><button class="btn" data-act="notnow" data-k="${esc(entryKey(next))}">Later</button></div></div>` : ""}
+    <div class="stack"><span class="label">Wins this week</span>
+      ${thisWeek.length ? thisWeek.map(w => `<div class="winrow">${ic("star", 18).replace('currentColor', '#E5B877')}<span class="ti">${esc(w.text)}</span><span class="small faint">${w.source === "bc" ? "BC app" : w.source === "auto" ? DOW[parseD(w.date).getDay()].slice(0, 3) : "You"}</span></div>`).join("") : `<span class="empty">Wins land here by themselves: paid invoices, must-dos done, texts replied to.</span>`}
+      <button class="more" style="align-self:flex-start;color:var(--go)" data-act="addwin">+ Add a win</button>
+    </div>
+    ${earlier.length ? `<div class="stack"><span class="label">Earlier wins</span>${earlier.map(w => `<div class="winrow">${ic("star", 18).replace('currentColor', '#7F7556')}<span class="ti" style="color:var(--ink-2)">${esc(w.text)}</span><span class="small faint">${esc(dayShort(w.date))}</span></div>`).join("")}${!UI.openGroups.wins && wins.filter(w => w.date < ws).length > 5 ? `<button class="more" data-act="showgroup" data-g="wins">Show more</button>` : ""}</div>` : ""}
+  </div>`);
+}
+
+/* ---------- Item detail (reply view or plain detail) ---------- */
+function viewItem(){
+  const e = findEntry(UI.param);
+  if (!e) return shell(`<div class="page narrow"><a href="#list" class="row" style="gap:6px">${ic("left", 18, 2)}Back</a><span class="empty">That one's gone, or was ticked off.</span></div>`);
+  const it = e.item;
+  if (it && it.unseen) setTimeout(() => Cal.updateItem(it.id, { unseen:false }), 0);
+  const back = `<div class="row" style="gap:6px"><button class="iconbtn" data-act="back" aria-label="Back" style="border:none;margin-left:-10px">${ic("left", 22, 2)}</button><span class="muted" style="font-size:15px">${e.type === "reply" ? "Reply waiting" : e.bc ? "From BC Carpentry" : AREA_NAME[e.area]}</span></div>`;
+  if (e.type === "reply" && it) {
+    const r = it.reply || {};
+    const phone = (r.phone || "").replace(/[^\d+]/g, "");
+    return shell(`<div class="page narrow">${back}
+      <div class="stack" style="gap:6px"><h1 class="h1">${esc(it.title || "Reply to " + (r.person || "someone"))}</h1><span class="sub" style="font-size:15px">${esc([r.about, r.askedOn ? ago(r.askedOn) : ""].filter(Boolean).join(" · "))}</span></div>
+      <label class="field"><span>Your draft (change anything)</span><textarea class="input" id="draft" style="min-height:150px;font-size:17px;border-radius:18px;background:var(--card)">${esc(r.draft || "")}</textarea></label>
+      <div class="stack">
+        ${phone ? `<button class="btn go big" data-act="sms" data-id="${esc(it.id)}" data-phone="${esc(phone)}">${ic("msg")}Open in Messages</button>` : `<button class="btn go big" data-act="edit" data-id="${esc(it.id)}">Add their number</button>`}
+        <div class="row"><button class="btn wide" data-act="copy">${ic("copy", 18)}Copy text</button><button class="btn wide" data-act="notnow" data-k="${esc(entryKey(e))}">Tomorrow</button></div>
+        <button class="btn fill" data-act="tick" data-k="${esc(entryKey(e))}">${ic("check", 18, 2.2).replace('currentColor', '#8FC27F')}I've replied, tick it off</button>
+      </div>
+      <div class="row soft" style="align-items:flex-start;gap:12px;margin-top:8px"><span class="muted" style="margin-top:2px">${ic("lock", 18)}</span><span class="muted" style="font-size:14px;line-height:1.45">This app never sends anything. "Open in Messages" puts the draft in your messages app, and you press send.</span></div>
+      <div class="row"><button class="btn plain sm" data-act="edit" data-id="${esc(it.id)}">Edit details</button></div>
+    </div>`);
+  }
+  const when = [e.date ? dayLong(e.date) : "", e.start ? t12full(e.start) + (e.end || e.finish ? " to " + t12full(e.end || e.finish) : "") : ""].filter(Boolean).join(", ");
+  const rep = it && it.repeat && it.repeat.every ? REPEAT_TEXT[it.repeat.every === "week" && it.repeat.on === "any" ? "weekany" : it.repeat.every] : "";
+  return shell(`<div class="page narrow">${back}
+    <div class="stack" style="gap:8px"><h1 class="h1">${esc(e.title)}</h1><div class="chips">${areaChip(e.bc ? "work" : e.area, e.mustDo ? "must do" : "")}${rep ? `<span class="chip">${esc(rep)}</span>` : ""}</div></div>
+    ${when ? `<span style="font-size:16px">${esc(when)}</span>` : ""}
+    ${e.where ? `<span class="muted">${esc(e.where)}</span>` : ""}
+    ${e.note && e.bc ? `<span class="muted">${esc(e.note)}</span>` : ""}
+    ${it && it.notes ? `<div class="soft" style="white-space:pre-wrap;line-height:1.45">${esc(it.notes)}</div>` : ""}
+    <div class="row" style="flex-wrap:wrap">
+      ${e.type !== "event" ? `<button class="btn go" data-act="tick" data-k="${esc(entryKey(e))}">${ic("check", 18, 2.2)}Done</button><button class="btn" data-act="notnow" data-k="${esc(entryKey(e))}">Tomorrow</button>` : ""}
+      ${e.bc ? `<a class="btn" href="${BC_URL}" target="_blank" rel="noopener">${ic("ext", 18)}Open BC Carpentry</a>` : ""}
+      ${it ? `<button class="btn" data-act="edit" data-id="${esc(it.id)}">Edit</button>` : ""}
+    </div>
+    ${it && it.source === "claude" ? `<span class="small faint">Added by Claude${it.removeSuggested ? " · Claude suggests removing this" : ""}</span>` : ""}
+  </div>`);
+}
+
+/* ---------- Settings ---------- */
+function viewSettings(){
+  const s = settings();
+  const signed = Store.mode === "cloud";
+  return shell(`<div class="page narrow">
+    <h1 class="h1">Settings</h1>
+    <div class="card stack" style="gap:14px">
+      <span style="font-size:17px;font-weight:600">Sync</span>
+      ${signed ? `<span class="muted">Signed in as ${esc(Store.user.email || "")}. Changes sync to your phone and PC.</span><span class="muted">${Object.keys(Store.bc).length ? "BC Carpentry is linked. Work items come in by themselves." : "Waiting for BC Carpentry data… If you use BC Carpentry with a different Google account, sign in with that one."}</span><div class="row"><button class="btn" data-act="signout">Sign out</button></div>`
+        : `<span class="muted">Right now everything stays on this device. Sign in with the same Google account as BC Carpentry to sync and link your work.</span><div class="row"><button class="btn go" data-act="signin">Sign in with Google</button></div>`}
+    </div>
+    ${Store.problem === "rules" ? `<div class="card stack" style="gap:12px"><span style="font-size:17px;font-weight:600">Fix: let the calendar save</span><span class="muted" style="line-height:1.5">Your Firebase rules only allow BC Carpentry's folders. In the Firebase console, open Firestore, then Rules, and make sure this line is inside <code>match /databases/{database}/documents</code>:</span><pre class="soft" style="white-space:pre-wrap;margin:0;font-size:13px;overflow:auto">match /users/{uid}/{rest=**} {
+  allow read, write: if request.auth != null &amp;&amp; request.auth.uid == uid;
+}</pre><span class="muted small">It's free and takes a minute. Your calendar keeps working on this device until then.</span></div>` : ""}
+    <div class="card stack" style="gap:6px">
+      <span style="font-size:17px;font-weight:600;margin-bottom:6px">Your day</span>
+      <label class="field"><span>Morning starts at</span><input class="input" type="time" value="${esc(s.morningTime || "07:00")}" data-ch="morning"></label>
+    </div>
+    <div class="card stack" style="gap:10px">
+      <span style="font-size:17px;font-weight:600">The usual things</span>
+      <span class="muted">Dog walk, weekly family call, time with your partner, reporting day reminder.</span>
+      <div class="row"><button class="btn" data-act="seedform">Set them up</button></div>
+    </div>
+    <span class="small faint">This app never sends messages. Drafts are only ever opened for you to send yourself.</span>
+  </div>`, { fab:false });
+}
+
+/* ---------- sign in screen ---------- */
+function viewSignedOut(){
+  return `<div class="signin"><div class="card">
+    <span style="font-size:26px;font-weight:700">Calendar</span>
+    <span class="muted" style="font-size:16px;line-height:1.5">Sign in with the same Google account you use for BC Carpentry. Your jobs, quotes and invoices will show up by themselves, and everything syncs between your phone and PC.</span>
+    <button class="btn go big" data-act="signin">Sign in with Google</button>
+    <button class="btn plain" data-act="uselocal">Use it on this device only for now</button>
+  </div></div>`;
+}
+
+/* ---------- add / edit sheet ---------- */
+const REPEAT_TEXT = { day:"Every day", week:"Every week", fortnight:"Every fortnight", month:"Every month", year:"Every year", weekany:"Once a week, any day" };
+const KINDS = [["todo","To-do"],["event","Appointment"],["reply","Reply"],["tiny","Tiny thing"]];
+function openSheet(it){
+  const editing = !!it; it = it ? clone(it) : { type:"todo", area:"life", size:"small" };
+  let kind = it.type === "todo" && it.size === "tiny" ? "tiny" : it.type;
+  const r = it.reply || {};
+  const rep = it.repeat && it.repeat.every ? (it.repeat.every === "week" && it.repeat.on === "any" ? "weekany" : it.repeat.every) : "";
+  const area = it.area || "life";
+  const html = () => `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="${editing ? "Edit" : "Add"}" data-stop>
+    <div class="row between"><span style="font-size:20px;font-weight:700">${editing ? "Edit" : "Add something"}</span><button class="iconbtn" style="border:none" data-act="closesheet" aria-label="Close">${ic("x", 20, 2)}</button></div>
+    <div class="seg" role="group" aria-label="Kind">${KINDS.map(([k, l]) => `<button type="button" class="${kind === k ? "on" : ""}" data-kind="${k}">${l}</button>`).join("")}</div>
+    ${kind === "reply" ? `
+      <div class="two"><label class="field"><span>Who</span><input class="input" id="f_person" value="${esc(r.person || "")}" placeholder="e.g. Jess"></label><label class="field"><span>Their number</span><input class="input" id="f_phone" type="tel" value="${esc(r.phone || "")}" placeholder="04…"></label></div>
+      <label class="field"><span>What they asked</span><input class="input" id="f_about" value="${esc(r.about || "")}" placeholder="e.g. Free Saturday arvo?"></label>
+      <label class="field"><span>Draft reply (optional)</span><textarea class="input" id="f_draft" placeholder="Write it now, or later">${esc(r.draft || "")}</textarea></label>`
+    : `<label class="field"><span>${kind === "event" ? "What's on" : "What"}</span><input class="input" id="f_title" value="${esc(it.title || "")}" placeholder="${kind === "event" ? "e.g. GP appointment" : kind === "tiny" ? "e.g. Walk round the block" : "e.g. Book a time with the tax agent"}"></label>
+      <div class="two"><label class="field"><span>Day ${kind === "event" ? "" : "(optional)"}</span><input class="input" id="f_date" type="date" value="${esc(it.date || (kind === "event" ? today() : ""))}"></label><label class="field"><span>Time (optional)</span><input class="input" id="f_start" type="time" value="${esc(it.start || "")}"></label></div>`}
+    <details class="more-opts" ${editing && (rep || it.mustDo || it.notes) ? "open" : ""}><summary>${ic("plus", 16, 2)}More options</summary><div class="stack">
+      ${kind !== "reply" ? `<div class="field"><span>Part of life</span><div class="seg three" role="group" aria-label="Area">${[["work","Work"],["appt","Appointment"],["life","Life"]].map(([k, l]) => `<button type="button" class="${(kind === "event" && !editing ? "appt" : area) === k ? "on" : ""}" data-area="${k}">${l}</button>`).join("")}</div></div>` : ""}
+      ${kind !== "reply" ? `<label class="field"><span>Repeats</span><select class="input" id="f_repeat"><option value="">Doesn't repeat</option>${Object.entries(REPEAT_TEXT).map(([k, l]) => `<option value="${k}" ${rep === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field"><span>Remind me ahead</span><select class="input" id="f_remind">${[[0,"Just on the day"],[3,"3 days before"],[7,"1 week before"],[14,"2 weeks before"]].map(([v, l]) => `<option value="${v}" ${(it.remindDays || 0) == v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      ${kind === "todo" ? `<label class="field"><span>Size</span><select class="input" id="f_size">${[["small","Small"],["big","Big"]].map(([v, l]) => `<option value="${v}" ${it.size === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      ${kind !== "event" ? `<button type="button" class="toggle" data-act="musttoggle"><span>Must do (shows even on a low day)</span><span class="switch ${it.mustDo ? "on" : ""}" id="f_must"></span></button>` : ""}
+      <label class="field"><span>Notes</span><textarea class="input" id="f_notes" style="min-height:80px">${esc(it.notes || "")}</textarea></label>
+    </div></details>
+    <div class="row between" style="margin-top:4px">${editing ? `<button class="btn plain" data-act="delitem" style="color:#E59A8A">Delete</button>` : "<span></span>"}<div class="row"><button class="btn" data-act="closesheet">Cancel</button><button class="btn go" data-act="savesheet">${editing ? "Save" : "Add"}</button></div></div>
+  </div></div>`;
+  const layer = document.getElementById("layer");
+  let chosenArea = kind === "event" && !editing ? "appt" : area, must = !!it.mustDo;
+  const draw = () => { const keep = readSheet(); layer.innerHTML = html(); if (keep) fillBack(keep); const t = layer.querySelector("#f_title, #f_person"); if (t && !editing) t.focus(); };
+  const readSheet = () => { const q = id => { const el = layer.querySelector("#" + id); return el ? el.value : undefined; }; return layer.firstChild ? { title:q("f_title"), date:q("f_date"), start:q("f_start"), notes:q("f_notes") } : null; };
+  const fillBack = k => Object.entries({ f_title:k.title, f_date:k.date, f_start:k.start, f_notes:k.notes }).forEach(([id, v]) => { const el = layer.querySelector("#" + id); if (el && v !== undefined && v !== "") el.value = v; });
+  Sheet.close = () => { layer.innerHTML = ""; Sheet.handler = null; };
+  Sheet.handler = (act, el) => {
+    if (el.dataset.kind) { kind = el.dataset.kind; if (kind === "event") chosenArea = "appt"; draw(); return true; }
+    if (el.dataset.area) { chosenArea = el.dataset.area; layer.querySelectorAll("[data-area]").forEach(b => b.classList.toggle("on", b === el)); return true; }
+    if (act === "musttoggle") { must = !must; layer.querySelector("#f_must").classList.toggle("on", must); return true; }
+    if (act === "delitem") { const undo = Cal.removeItem(it.id); Sheet.close(); go("list"); toast("Deleted", undo); return true; }
+    if (act === "savesheet") {
+      const v = id => { const x = layer.querySelector("#" + id); return x ? x.value.trim() : ""; };
+      const f = {};
+      if (kind === "reply") {
+        const person = v("f_person"); if (!person) { toast("Add who it's for."); return true; }
+        Object.assign(f, { type:"reply", area:"life", size:"tiny", title:"Reply to " + person, reply:{ person, phone:v("f_phone"), about:v("f_about"), draft:v("f_draft"), askedOn:(it.reply && it.reply.askedOn) || today() } });
+      } else {
+        const title = v("f_title"); if (!title) { toast("Add what it is."); return true; }
+        const rp = v("f_repeat");
+        Object.assign(f, { title, type:kind === "tiny" ? "todo" : kind, size:kind === "tiny" ? "tiny" : kind === "event" ? "small" : (v("f_size") || it.size || "small"), area:chosenArea, date:v("f_date"), start:v("f_start"),
+          repeat:rp ? (rp === "weekany" ? { every:"week", on:"any" } : { every:rp }) : null, remindDays:Number(v("f_remind") || 0) });
+        if (rp && rp !== "day" && rp !== "weekany" && !f.date) f.date = today();
+      }
+      f.mustDo = must; f.notes = v("f_notes");
+      if (editing) Cal.updateItem(it.id, f); else Cal.addItem(f);
+      Sheet.close(); render(); toast(editing ? "Saved" : "Added");
+      return true;
+    }
+    if (act === "closesheet") { if (el.classList.contains("scrim") || el.dataset.act === "closesheet") Sheet.close(); return true; }
+    return false;
+  };
+  draw();
+}
+const Sheet = { handler:null, close:() => {} };
+
+function openWinSheet(){
+  const layer = document.getElementById("layer");
+  layer.innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" data-stop role="dialog" aria-modal="true" aria-label="Add a win">
+    <span style="font-size:20px;font-weight:700">Add a win</span>
+    <label class="field"><span>Anything counts</span><input class="input" id="f_win" placeholder="e.g. Got out for a walk on a bad day"></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closesheet">Cancel</button><button class="btn go" data-act="savewin">Add win</button></div></div></div>`;
+  layer.querySelector("#f_win").focus();
+  Sheet.close = () => { layer.innerHTML = ""; Sheet.handler = null; };
+  Sheet.handler = (act, el) => {
+    if (act === "savewin") { const t = layer.querySelector("#f_win").value.trim(); if (!t) return true; Cal.addWin(t, "me"); Sheet.close(); render(); toast("Win added"); return true; }
+    if (act === "closesheet") { Sheet.close(); return true; }
+    return false;
+  };
+}
+
+/* ---------- toast ---------- */
+let toastT = null;
+function toast(msg, undo){
+  const old = document.querySelector(".toast"); if (old) old.remove();
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>Undo</button>` : ""}`;
+  if (undo) t.querySelector("button").onclick = () => { undo(); t.remove(); render(); };
+  document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), undo ? 6000 : 2600);
+}
+
+/* ---------- the usual things ---------- */
+function nextDow(dow){ const T = today(); for (let i = 0; i < 7; i++) { const d = addDays(T, i); if (parseD(d).getDay() === dow) return d; } return T; }
+function seed(v){
+  const have = t => all("item").some(it => it.title === t);
+  const add = f => { if (f.title && !have(f.title)) Cal.addItem(f); };
+  if (v.dog) add({ title:"Walk " + v.dog, type:"todo", size:"tiny", area:"life", repeat:{ every:"day" }, date:today() });
+  if (v.family) add({ title:"Call " + v.family, type:"todo", size:"small", area:"life", repeat:{ every:"week" }, date:nextDow(Number(v.callDay || 0)), start:v.callTime || "18:00" });
+  if (v.partner) {
+    add({ title:"Something small with " + v.partner, type:"todo", size:"small", area:"life", repeat:{ every:"week", on:"any" }, notes:"Ideas: a beach walk, fish and chips, a movie night." });
+    add({ title:"Add " + v.partner + "'s and their family's birthdays", type:"todo", size:"tiny", area:"life", notes:"Add each one as a to-do that repeats every year, with a reminder 2 weeks before." });
+  }
+  if (v.report) add({ title:"Set your reporting day", type:"todo", size:"tiny", area:"appt", mustDo:true, notes:"Edit this once you know the day: make it repeat every fortnight on your reporting day. It stays a must-do, so it shows even on a low day." });
+  saveSettings({ seeded:true, name:v.name || settings().name || "" });
+}
+function openSeedSheet(){
+  const layer = document.getElementById("layer"), s = settings();
+  const days = DOW.map((d, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>${d}</option>`).join("");
+  layer.innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" data-stop role="dialog" aria-modal="true" aria-label="Your usual things">
+    <span style="font-size:20px;font-weight:700">Your usual things</span>
+    <span class="muted" style="line-height:1.45">Leave any box empty to skip it. These are saved only in your own account.</span>
+    <label class="field"><span>Your first name</span><input class="input" id="s_name" value="${esc(s.name || myName())}"></label>
+    <label class="field"><span>Your dog's name (daily walk)</span><input class="input" id="s_dog"></label>
+    <label class="field"><span>Who you call each week</span><input class="input" id="s_family" placeholder="e.g. Mum and Dad"></label>
+    <div class="two"><label class="field"><span>Day</span><select class="input" id="s_day">${days}</select></label><label class="field"><span>Time</span><input class="input" id="s_time" type="time" value="18:00"></label></div>
+    <label class="field"><span>Your partner's name (one small thing a week)</span><input class="input" id="s_partner"></label>
+    <button type="button" class="toggle" data-act="reptoggle"><span>Remind me to set a fortnightly reporting day</span><span class="switch on" id="s_report"></span></button>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closesheet">Cancel</button><button class="btn go" data-act="saveseed">Add them</button></div></div></div>`;
+  Sheet.close = () => { layer.innerHTML = ""; Sheet.handler = null; };
+  Sheet.handler = (act, el) => {
+    if (act === "reptoggle") { layer.querySelector("#s_report").classList.toggle("on"); return true; }
+    if (act === "saveseed") { const v = id => layer.querySelector("#" + id).value.trim(); seed({ name:v("s_name"), dog:v("s_dog"), family:v("s_family"), callDay:v("s_day"), callTime:v("s_time"), partner:v("s_partner"), report:layer.querySelector("#s_report").classList.contains("on") }); Sheet.close(); render(); toast("Added. Change any of them from your list."); return true; }
+    if (act === "closesheet") { Sheet.close(); return true; }
+    return false;
+  };
+}
+
+/* ---------- render + events ---------- */
+function render(){
+  const root = document.getElementById("root");
+  if (Store.mode === "loading" && !Object.keys(Store.cal).length) { root.innerHTML = ""; return; }
+  if (Store.mode === "signedout") { root.innerHTML = viewSignedOut(); return; }
+  const v = { today:viewToday, week:viewWeek, list:viewList, wins:viewWins, item:viewItem, settings:viewSettings }[UI.route] || viewToday;
+  const focusId = document.activeElement && document.activeElement.id;
+  const draft = document.getElementById("draft");
+  const draftVal = draft ? draft.value : null;
+  root.innerHTML = v();
+  if (draftVal !== null) { const d = document.getElementById("draft"); if (d && document.activeElement !== d) d.value = draftVal; }
+  if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+}
+
+document.addEventListener("click", async ev => {
+  const el = ev.target.closest("[data-act],[data-kind],[data-area]");
+  if (Sheet.handler) {
+    if (!el) return;
+    if (el.classList.contains("scrim") && ev.target !== el) return;
+    if (Sheet.handler(el.dataset.act, el)) return;
+  }
+  if (!el) return;
+  const act = el.dataset.act, k = el.dataset.k;
+  switch (act) {
+    case "tick": {
+      const e = findEntry(k); if (!e) return;
+      el.classList && el.classList.add("on");
+      const undo = Cal.completeItem(e); setTimeout(render, 220);
+      toast(e.type === "reply" ? "Nice, that's off your plate." : "Done", undo);
+      if (UI.route === "item") go("today");
+      break;
+    }
+    case "notnow": { const e = findEntry(k); if (!e) return; const undo = Cal.snoozeItem(e, addDays(today(), 1)); const s = settings(); if (s.pick) saveSettings({ pick:null }); render(); toast("Moved to tomorrow", undo); if (UI.route === "item") history.back(); break; }
+    case "open": go("item/" + encodeURIComponent(k)); break;
+    case "back": if (history.length > 1) history.back(); else go("today"); break;
+    case "add": openSheet(null); break;
+    case "edit": openSheet(getItem(el.dataset.id)); break;
+    case "addwin": openWinSheet(); break;
+    case "filter": UI.filter = el.dataset.f; render(); break;
+    case "showgroup": UI.openGroups[el.dataset.g] = true; render(); break;
+    case "wk": { const d = Number(el.dataset.d); UI.weekOf = d === 0 ? null : addDays(UI.weekOf || weekStart(today()), d); render(); break; }
+    case "lowon": saveSettings({ lowDay:{ on:true, since:today(), askedOn:today() } }); UI.swap = 0; go("today"); render(); break;
+    case "lowoff": saveSettings({ lowDay:{ on:false } }); render(); break;
+    case "lowyes": saveSettings({ lowDay:Object.assign({}, settings().lowDay, { askedOn:today() }) }); render(); break;
+    case "swap": UI.swap++; render(); break;
+    case "lowdone": { if (k) { const e = findEntry(k); if (e) { const undo = Cal.completeItem(e); toast("Done. That counts.", undo); } } else Cal.addWin("Looked after yourself on a low day", "auto"); UI.lowDone = today(); render(); break; }
+    case "seedform": openSeedSheet(); break;
+    case "noseed": saveSettings({ seeded:true }); render(); break;
+    case "signin": signIn(); break;
+    case "signout": if (FB.auth) FB.auth.signOut(); break;
+    case "uselocal": lsSet("cal_local", "1"); Store.mode = "local"; render(); break;
+    case "copy": { const d = document.getElementById("draft"); if (!d) return; try { await navigator.clipboard.writeText(d.value); toast("Copied. Paste it into your messages."); } catch(e){ d.select(); toast("Select and copy the text"); } break; }
+    case "sms": {
+      const d = document.getElementById("draft"); const body = d ? d.value : "";
+      const it = getItem(el.dataset.id); if (it && body !== ((it.reply || {}).draft || "")) Cal.setDraft(it.id, body);
+      // Opens the phone's own messages app with the draft filled in. The person presses send themselves.
+      location.href = "sms:" + el.dataset.phone + "?body=" + encodeURIComponent(body);
+      break;
+    }
+  }
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && Sheet.handler) { Sheet.close(); return; }
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("[role=button][data-act]")) { ev.preventDefault(); ev.target.click(); }
+});
+document.addEventListener("change", ev => {
+  if (ev.target.dataset.ch === "morning") saveSettings({ morningTime:ev.target.value || "07:00" });
+});
+let draftT = null;
+document.addEventListener("input", ev => {
+  if (ev.target.id === "draft") { clearTimeout(draftT); const v = ev.target.value; const e = findEntry(UI.param); draftT = setTimeout(() => { if (e && e.item) Cal.setDraft(e.item.id, v); }, 800); }
+});
+// a new day while the app is open
+let lastDay = today();
+setInterval(() => { if (today() !== lastDay) { lastDay = today(); UI.swap = 0; render(); } }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== lastDay) { lastDay = today(); render(); } });
+window.addEventListener("resize", (() => { let w = window.innerWidth >= 900; return () => { const n = window.innerWidth >= 900; if (n !== w) { w = n; render(); } }; })());
+
+parseRoute();
+if (lsGet("cal_local") && !Object.keys(Store.cal).length) Store.mode = "local";
+render();
+initFirebase();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
