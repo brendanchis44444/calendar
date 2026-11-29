@@ -1046,7 +1046,8 @@ async function turnOnReminders(){
   if (pushState() === "unsupported") { toast("This browser can't show reminders. On the phone, use the installed app in Chrome."); return; }
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") { toast("Reminders are blocked. Allow notifications for this app in your phone's settings."); render(); return; }
+    if (perm === "denied") { toast("Notifications are blocked for this app. Allow them in your phone's settings."); render(); return; }
+    if (perm !== "granted") { toast("Android didn't show the question. Tap Turn on again and choose Allow."); render(); return; }
     const reg = await navigator.serviceWorker.register("sw.js");
     await navigator.serviceWorker.ready;
     const token = await firebase.messaging().getToken({ vapidKey:VAPID_KEY, serviceWorkerRegistration:reg });
