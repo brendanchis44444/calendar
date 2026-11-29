@@ -59,6 +59,7 @@ svg{flex:none}
   .btn.addtop{display:inline-flex}
 }
 .btn.addtop{display:none}
+@media (min-width:900px){ .phone-only{display:none !important} }
 
 /* type */
 .hello{font-size:15px;color:var(--muted)}
@@ -680,7 +681,7 @@ function viewToday(){
     ${problemBanner()}${claudeNote}
     <div class="row between" style="align-items:flex-start">
       <div class="stack" style="gap:4px"><span class="hello">${greeting()}</span><h1 class="h1">${dayLong(T).replace(/ (\w+)$/, (m, mo) => " " + (window.innerWidth < 900 ? mo.slice(0, 3) : mo))}</h1></div>
-      <button class="pill" data-act="lowon" style="flex:none">${ic("leaf", 18)}Low day</button>
+      <div class="row" style="flex:none;gap:8px"><button class="pill" data-act="lowon">${ic("leaf", 18)}Low day</button><a class="iconbtn phone-only" href="#settings" aria-label="Settings">${ic("cog", 20)}</a></div>
     </div>
     <div class="today-grid">
       <div class="col-main">${firstCard}${pushAsk}${thenHtml}${setup}</div>

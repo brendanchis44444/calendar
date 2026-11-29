@@ -1,5 +1,5 @@
 // Keeps the app on the device so it opens with no signal. Firebase keeps its own offline data.
-const CACHE = "cal-v4";
+const CACHE = "cal-v5";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
   "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js",
