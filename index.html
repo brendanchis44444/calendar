@@ -160,6 +160,8 @@ svg{flex:none}
   .blk.appt{background:var(--appt-bg)} .blk.appt .tm{color:var(--appt-ink)}
   .blk.life{background:var(--life-bg)} .blk.life .tm{color:var(--life-ink)}
 }
+.addday{margin-top:auto;height:40px;border-radius:10px;color:var(--faint);font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px dashed transparent}
+.wcol:hover .addday,.addday:focus-visible{color:var(--ink-2);border-color:var(--line)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend .dot{width:10px;height:10px;border-radius:5px}
@@ -757,8 +759,8 @@ function viewWeek(){
   const per = days.map(d => ({ d, items:dayEntries(d, { withBcTodos:true }) }));
   const range = (() => { const a = parseD(days[0]), b = parseD(days[6]); return a.getDate() + (a.getMonth() !== b.getMonth() ? " " + MON[a.getMonth()].slice(0, 3) : "") + " to " + b.getDate() + " " + MON[b.getMonth()].slice(0, 3); })();
   const when = e => e.start ? t12full(e.start) : e.type === "event" ? (e.title.startsWith("Invoice due") ? "Due" : "All day") : e.mustDo ? "Must do" : "To do";
-  const mobile = `<div class="days">${per.map(({ d, items }) => `<div class="day ${d === T ? "today" : ""}"><span class="dn"><span class="w">${DOW[parseD(d).getDay()].slice(0, 3)}</span><span class="n">${parseD(d).getDate()}</span></span><div class="evs">${items.length ? items.map(e => `<span class="ev" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0"><span class="dot ${e.area}"></span><span style="${e.done ? "color:var(--faint);text-decoration:line-through" : ""}">${e.start ? esc(tshort(e.start)) + " " : ""}${esc(e.title)}</span>${e.mustDo ? `<span class="chip appt" style="padding:2px 8px;font-size:12px">must do</span>` : ""}</span>`).join("") : `<span class="small faint">Free</span>`}</div></div>`).join("")}</div>`;
-  const desktop = `<div class="weekgrid">${per.map(({ d, items }) => `<div class="wcol ${d === T ? "today" : ""}"><span class="hd">${DOW[parseD(d).getDay()].slice(0, 3).toUpperCase()} ${parseD(d).getDate()}${d === T ? " · today" : ""}</span>${items.map(e => `<button class="blk ${e.area}" data-act="open" data-k="${esc(entryKey(e))}"><span class="tm">${esc(when(e))}</span><span class="tt" style="${e.done ? "text-decoration:line-through;opacity:.6" : ""}">${esc(e.title)}</span></button>`).join("")}</div>`).join("")}</div>`;
+  const mobile = `<div class="days">${per.map(({ d, items }) => `<div class="day ${d === T ? "today" : ""}" data-act="addon" data-date="${d}" role="button" tabindex="0" aria-label="Add to ${esc(dayLong(d))}" style="cursor:pointer"><span class="dn"><span class="w">${DOW[parseD(d).getDay()].slice(0, 3)}</span><span class="n">${parseD(d).getDate()}</span></span><div class="evs">${items.length ? items.map(e => `<span class="ev" data-act="open" data-k="${esc(entryKey(e))}" role="button" tabindex="0"><span class="dot ${e.area}"></span><span style="${e.done ? "color:var(--faint);text-decoration:line-through" : ""}">${e.start ? esc(tshort(e.start)) + " " : ""}${esc(e.title)}</span>${e.mustDo ? `<span class="chip appt" style="padding:2px 8px;font-size:12px">must do</span>` : ""}</span>`).join("") : `<span class="small faint">Free</span>`}</div><span class="faint" style="align-self:center;display:flex">${ic("plus", 18, 2)}</span></div>`).join("")}</div>`;
+  const desktop = `<div class="weekgrid">${per.map(({ d, items }) => `<div class="wcol ${d === T ? "today" : ""}"><span class="hd">${DOW[parseD(d).getDay()].slice(0, 3).toUpperCase()} ${parseD(d).getDate()}${d === T ? " · today" : ""}</span>${items.map(e => `<button class="blk ${e.area}" data-act="open" data-k="${esc(entryKey(e))}"><span class="tm">${esc(when(e))}</span><span class="tt" style="${e.done ? "text-decoration:line-through;opacity:.6" : ""}">${esc(e.title)}</span></button>`).join("")}<button class="addday" data-act="addon" data-date="${d}" aria-label="Add to ${esc(dayLong(d))}">${ic("plus", 16, 2)}Add</button></div>`).join("")}</div>`;
   return shell(`<div class="page">
     ${problemBanner()}
     <div class="row between" style="flex-wrap:wrap;gap:14px">
@@ -766,7 +768,7 @@ function viewWeek(){
       <div class="row" style="gap:16px;flex-wrap:wrap"><div class="legend"><span><i class="dot work"></i>Work</span><span><i class="dot appt"></i>Appointments</span><span><i class="dot life"></i>Life</span></div><button class="btn go addtop" data-act="add">${ic("plus", 18, 2.2)}Add</button></div>
     </div>
     ${mobile}${desktop}
-    <span class="small faint" style="text-align:center">Work items come in from BC Carpentry by themselves. Daily things like dog walks only show on Today.</span>
+    <span class="small faint" style="text-align:center">Tap a day to add something to it. Daily things like dog walks only show on Today.</span>
   </div>`);
 }
 
@@ -875,11 +877,20 @@ function viewSignedOut(){
 /* ---------- add / edit sheet ---------- */
 const REPEAT_TEXT = { day:"Every day", week:"Every week", fortnight:"Every fortnight", month:"Every month", year:"Every year", weekany:"Once a week, any day" };
 const KINDS = [["todo","To-do"],["event","Appointment"],["reply","Reply"],["tiny","Tiny thing"]];
-function openSheet(it){
-  const editing = !!it; it = it ? clone(it) : { type:"todo", area:"life", size:"small" };
+const REPEAT_CHIPS = [["","Once"],["day","Daily"],["week","Weekly"],["fortnight","Fortnightly"],["month","Monthly"],["year","Yearly"]];
+// common chores: plain, generic suggestions (no personal details live in the code)
+const CHORES = [["Mow the lawn","week"],["Run the dishwasher","day"],["Weekly food shop","week"],["Put the bins out","week"],["Wash the sheets","fortnight"],["Clean the bathroom","week"]];
+function repeatHint(rp, date){
+  const d = date || today(), dd = parseD(d);
+  return { "":"", day:"Every day", week:"Every " + DOW[dd.getDay()], fortnight:"Every second " + DOW[dd.getDay()] + ", starting " + dayShort(d), month:"On the " + dd.getDate() + ordinal(dd.getDate()) + " of each month", year:"Every year on " + dd.getDate() + " " + MON[dd.getMonth()], weekany:"Once each week, any day" }[rp] || "";
+}
+const ordinal = n => (n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1:"st",2:"nd",3:"rd"}[n % 10] || "th");
+function openSheet(it, preset = {}){
+  const editing = !!it; it = it ? clone(it) : Object.assign({ type:"todo", area:"life", size:"small" }, preset);
   let kind = it.type === "todo" && it.size === "tiny" ? "tiny" : it.type;
   const r = it.reply || {};
-  const rep = it.repeat && it.repeat.every ? (it.repeat.every === "week" && it.repeat.on === "any" ? "weekany" : it.repeat.every) : "";
+  let repSel = it.repeat && it.repeat.every ? (it.repeat.every === "week" && it.repeat.on === "any" ? "weekany" : it.repeat.every) : "";
+  const rep = repSel;
   const area = it.area || "life";
   const html = () => `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="${editing ? "Edit" : "Add"}" data-stop>
     <div class="row between"><span style="font-size:20px;font-weight:700">${editing ? "Edit" : "Add something"}</span><button class="iconbtn" style="border:none" data-act="closesheet" aria-label="Close">${ic("x", 20, 2)}</button></div>
@@ -889,11 +900,12 @@ function openSheet(it){
       <label class="field"><span>What they asked</span><input class="input" id="f_about" value="${esc(r.about || "")}" placeholder="e.g. Free Saturday arvo?"></label>
       <label class="field"><span>Draft reply (optional)</span><textarea class="input" id="f_draft" placeholder="Write it now, or later">${esc(r.draft || "")}</textarea></label>`
     : `<label class="field"><span>${kind === "event" ? "What's on" : "What"}</span><input class="input" id="f_title" value="${esc(it.title || "")}" placeholder="${kind === "event" ? "e.g. GP appointment" : kind === "tiny" ? "e.g. Walk round the block" : "e.g. Book a time with the tax agent"}"></label>
-      <div class="two"><label class="field"><span>Day ${kind === "event" ? "" : "(optional)"}</span><input class="input" id="f_date" type="date" value="${esc(it.date || (kind === "event" ? today() : ""))}"></label><label class="field"><span>Time (optional)</span><input class="input" id="f_start" type="time" value="${esc(it.start || "")}"></label></div>`}
-    <details class="more-opts" ${editing && (rep || it.mustDo || it.notes) ? "open" : ""}><summary>${ic("plus", 16, 2)}More options</summary><div class="stack">
+      ${!editing && kind === "todo" ? `<div class="field"><span>Or pick a regular job</span><div class="chips">${CHORES.map(([t, r], i) => `<button type="button" class="chip" style="height:36px;padding:0 12px;font-size:14px" data-chore="${i}">${esc(t)}</button>`).join("")}</div></div>` : ""}
+      <div class="two"><label class="field"><span>${repSel ? "Starts" : "Day"} ${kind === "event" || repSel ? "" : "(optional)"}</span><input class="input" id="f_date" type="date" value="${esc(it.date || (kind === "event" ? today() : ""))}"></label><label class="field"><span>Time (optional)</span><input class="input" id="f_start" type="time" value="${esc(it.start || "")}"></label></div>
+      <div class="field"><span>Repeats</span><div class="filters" role="group" aria-label="Repeats">${REPEAT_CHIPS.concat(repSel === "weekany" ? [["weekany","Any day each week"]] : []).map(([k, l]) => `<button type="button" class="${repSel === k ? "on" : ""}" data-rep="${k}">${l}</button>`).join("")}</div>${repSel ? `<span class="small muted" id="rephint">${esc(repeatHint(repSel, it.date))}</span>` : ""}</div>`}
+    <details class="more-opts" ${editing && (it.mustDo || it.notes) ? "open" : ""}><summary>${ic("plus", 16, 2)}More options</summary><div class="stack">
       ${kind !== "reply" ? `<div class="field"><span>Part of life</span><div class="seg three" role="group" aria-label="Area">${[["work","Work"],["appt","Appointment"],["life","Life"]].map(([k, l]) => `<button type="button" class="${(kind === "event" && !editing ? "appt" : area) === k ? "on" : ""}" data-area="${k}">${l}</button>`).join("")}</div></div>` : ""}
-      ${kind !== "reply" ? `<label class="field"><span>Repeats</span><select class="input" id="f_repeat"><option value="">Doesn't repeat</option>${Object.entries(REPEAT_TEXT).map(([k, l]) => `<option value="${k}" ${rep === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="field"><span>Remind me ahead</span><select class="input" id="f_remind">${[[0,"Just on the day"],[3,"3 days before"],[7,"1 week before"],[14,"2 weeks before"]].map(([v, l]) => `<option value="${v}" ${(it.remindDays || 0) == v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      ${kind !== "reply" ? `<label class="field"><span>Remind me ahead</span><select class="input" id="f_remind">${[[0,"Just on the day"],[3,"3 days before"],[7,"1 week before"],[14,"2 weeks before"]].map(([v, l]) => `<option value="${v}" ${(it.remindDays || 0) == v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
       ${kind === "todo" ? `<label class="field"><span>Size</span><select class="input" id="f_size">${[["small","Small"],["big","Big"]].map(([v, l]) => `<option value="${v}" ${it.size === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
       ${kind !== "event" ? `<button type="button" class="toggle" data-act="musttoggle"><span>Must do (shows even on a low day)</span><span class="switch ${it.mustDo ? "on" : ""}" id="f_must"></span></button>` : ""}
       <label class="field"><span>Notes</span><textarea class="input" id="f_notes" style="min-height:80px">${esc(it.notes || "")}</textarea></label>
@@ -908,6 +920,8 @@ function openSheet(it){
   Sheet.close = () => { layer.innerHTML = ""; Sheet.handler = null; };
   Sheet.handler = (act, el) => {
     if (el.dataset.kind) { kind = el.dataset.kind; if (kind === "event") chosenArea = "appt"; draw(); return true; }
+    if (el.dataset.rep !== undefined) { const k = readSheet(); repSel = el.dataset.rep; if (repSel && repSel !== "day" && repSel !== "weekany" && k && !k.date) it.date = today(); else if (k) it.date = k.date; draw(); return true; }
+    if (el.dataset.chore !== undefined) { const [t, r] = CHORES[Number(el.dataset.chore)]; const k = readSheet(); it.title = t; repSel = r; it.date = (k && k.date) || preset.date || today(); layer.innerHTML = ""; draw(); return true; }
     if (el.dataset.area) { chosenArea = el.dataset.area; layer.querySelectorAll("[data-area]").forEach(b => b.classList.toggle("on", b === el)); return true; }
     if (act === "musttoggle") { must = !must; layer.querySelector("#f_must").classList.toggle("on", must); return true; }
     if (act === "delitem") { const undo = Cal.removeItem(it.id); Sheet.close(); go("list"); toast("Deleted", undo); return true; }
@@ -919,7 +933,7 @@ function openSheet(it){
         Object.assign(f, { type:"reply", area:"life", size:"tiny", title:"Reply to " + person, reply:{ person, phone:v("f_phone"), about:v("f_about"), draft:v("f_draft"), askedOn:(it.reply && it.reply.askedOn) || today() } });
       } else {
         const title = v("f_title"); if (!title) { toast("Add what it is."); return true; }
-        const rp = v("f_repeat");
+        const rp = repSel;
         Object.assign(f, { title, type:kind === "tiny" ? "todo" : kind, size:kind === "tiny" ? "tiny" : kind === "event" ? "small" : (v("f_size") || it.size || "small"), area:chosenArea, date:v("f_date"), start:v("f_start"),
           repeat:rp ? (rp === "weekany" ? { every:"week", on:"any" } : { every:rp }) : null, remindDays:Number(v("f_remind") || 0) });
         if (rp && rp !== "day" && rp !== "weekany" && !f.date) f.date = today();
@@ -1087,7 +1101,7 @@ function render(){
 }
 
 document.addEventListener("click", async ev => {
-  const el = ev.target.closest("[data-act],[data-kind],[data-area]");
+  const el = ev.target.closest("[data-act],[data-kind],[data-area],[data-rep],[data-chore]");
   if (Sheet.handler) {
     if (!el) return;
     if (el.classList.contains("scrim") && ev.target !== el) return;
@@ -1108,6 +1122,7 @@ document.addEventListener("click", async ev => {
     case "open": go("item/" + encodeURIComponent(k)); break;
     case "back": if (history.length > 1) history.back(); else go("today"); break;
     case "add": openSheet(null); break;
+    case "addon": openSheet(null, { date:el.dataset.date }); break;
     case "edit": openSheet(getItem(el.dataset.id)); break;
     case "addwin": openWinSheet(); break;
     case "filter": UI.filter = el.dataset.f; render(); break;
